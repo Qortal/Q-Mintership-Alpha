@@ -81,7 +81,8 @@ export const CHANGELOG: Release[] = [
           'Home has the Q-Minter Guide’s minting overview and the history of minting (Q-Mintership 3.0.7’s Q-Minter links) for every status.',
           'Hub alerts are opt-in, in Settings → Notifications. Turning them on or off there also removes the alerts Q-Mintership 3 set up for its boards, which this version replaces.',
           'A decided invite that answered a nomination says “Proposed by” its nominator, then “First approval by” the Minter Admin whose invite started the round, on the decision’s own page. History and the Minter Profile’s timeline say “proposed by” the nominator too. An invite a Minter Admin made without a nomination still names them.',
-          'A re-nomination counts only its own community votes, supports and nominators: those of an earlier nomination of the same person stay with the round they were cast in.',
+          'A re-nomination shows only its own nominator, reason, community votes and supports: those of an earlier nomination of the same person stay with its own round.',
+          'History lists the nominations that lapsed: no Minter Admin signed them within the waiting window. Each says who was nominated, by whom and when it lapsed, and opens the nomination. They are among All, and Lapsed nominations shows them alone.',
         ],
       },
       {

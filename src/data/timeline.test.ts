@@ -154,6 +154,26 @@ describe('timeline wording', () => {
     ]);
   });
 
+  it('words invites and cancellations that needed no approval as invites, not approvals', () => {
+    const early = { txGroupId: 0, approvalStatus: 'NOT_REQUIRED' } as const;
+    const rows = [
+      tx('JOIN_GROUP', 100, { creatorAddress: A, ...early }),
+      tx('GROUP_INVITE', 200, { invitee: A, ...early }),
+      tx('GROUP_INVITE', 300, { invitee: B, ...early }),
+      tx('CANCEL_GROUP_INVITE', 400, { invitee: B, ...early }),
+    ];
+    expect(
+      buildTimeline(rows, CTX)
+        .map((e) => [e.title, e.becameMember])
+        .reverse()
+    ).toEqual([
+      ['Asked to join MINTER', false],
+      ['Invited and added to MINTER', true],
+      ['Invited to MINTER', false],
+      ['Invite cancelled', false],
+    ]);
+  });
+
   it('words admin changes people proposed about themselves', () => {
     const rows = [
       tx('ADD_GROUP_ADMIN', 100, { creatorAddress: A, member: A, approvalStatus: 'PENDING' }),

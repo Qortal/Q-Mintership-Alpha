@@ -476,7 +476,7 @@ describe('History page: before group approval', () => {
       within(await itemFor(joined, EARLY.kicked.name)).getByText('Joined MINTER')
     ).toBeInTheDocument();
     expect(
-      within(await itemFor(joined, EARLY.asked.name)).getByText('Approved and added to MINTER')
+      within(await itemFor(joined, EARLY.asked.name)).getByText('Invited and added to MINTER')
     ).toBeInTheDocument();
     expect(within(joined).queryByText(EARLY.cancelled.name)).toBeNull();
 
@@ -499,7 +499,7 @@ describe('History page: before group approval', () => {
     ]);
     expect(titles(EARLY.cancelled.name)).toEqual([
       'Asked to join MINTER',
-      'Approved invite cancelled',
+      'Invite cancelled',
       'Invited to MINTER',
     ]);
     // Rows from MINTER's start explain everyone's story but Una's: her invite's
@@ -528,7 +528,7 @@ describe('History page: before group approval', () => {
     const cancelled = await wholeList('MINTER events: Cancelled invites, newest first');
     // Its bytes say whose invite it cancelled, and in which group: another group's isn't listed.
     expect(
-      within(await itemFor(cancelled, EARLY.cancelled.name)).getByText('Approved invite cancelled')
+      within(await itemFor(cancelled, EARLY.cancelled.name)).getByText('Invite cancelled')
     ).toBeInTheDocument();
     expect(within(cancelled).queryByText(EARLY.invited.name)).toBeNull();
   });

@@ -267,6 +267,8 @@ export function buildTimeline(rows: TxRow[], ctx: TimelineContext): TimelineEven
       creatorAddress: e.creator,
       decline,
     };
+    // NOT_REQUIRED: it needed no approval, so its title doesn't say approved.
+    const noApproval = e.tx.approvalStatus === 'NOT_REQUIRED';
     if (e.outcome !== 'done') {
       title = e.kind === 'invite' ? 'Nominated for MINTER' : `Proposed: ${decisionTitle(own)}`;
     } else if (decline) {
@@ -275,15 +277,14 @@ export function buildTimeline(rows: TxRow[], ctx: TimelineContext): TimelineEven
     } else if (e.kind === 'removeAdmin' && isOwnAdminChange(own)) {
       title = 'Stepped down as Minter Admin';
     } else if (e.kind === 'invite') {
-      const old = e.tx.approvalStatus === 'NOT_REQUIRED';
       // Marked from the invitee's own history (History's windows), which holds what came before these rows.
       const marked = e.tx.addsAtOnce;
       if (typeof marked === 'boolean' ? marked : s?.request) {
-        title = 'Approved and added to MINTER';
+        title = noApproval ? 'Invited and added to MINTER' : 'Approved and added to MINTER';
         becameMember = !s?.member;
         if (s) Object.assign(s, { member: true, request: false, invite: false });
       } else {
-        title = old ? 'Invited to MINTER' : 'Approved for MINTER';
+        title = noApproval ? 'Invited to MINTER' : 'Approved for MINTER';
         if (s) s.invite = true;
       }
     } else if (e.kind === 'join') {
@@ -299,7 +300,7 @@ export function buildTimeline(rows: TxRow[], ctx: TimelineContext): TimelineEven
         if (s) s.request = true;
       }
     } else {
-      title = DONE_TITLE[e.kind];
+      title = noApproval && e.kind === 'cancelInvite' ? 'Invite cancelled' : DONE_TITLE[e.kind];
       // Whatever let a member in was used, even when these rows don't show it.
       if (s && (e.kind === 'kick' || e.kind === 'ban')) {
         endedMembership = s.member || e.kind === 'kick';

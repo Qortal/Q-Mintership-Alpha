@@ -19,7 +19,7 @@ export interface Release {
 export const CHANGELOG: Release[] = [
   {
     version: '4.0.0',
-    date: '2026-10-20',
+    date: '2026-12-08',
     title: 'Q-Mintership 4.0: nominate, then approve',
     summary:
       'A new, simpler way into MINTER: level 5+ minters and Minter Admins nominate, Minter Admins approve, reject or let it expire. First published as Q-Mintership+ (on QDN from 14 October 2026, 1.0.0 on 20 October), where the Minter Admins used it.',
@@ -33,7 +33,7 @@ export const CHANGELOG: Release[] = [
           'Not in MINTER yet? Home points you to the Q-Minter Guide: nominators choose community members who’d make good minters and nominate them.',
           'Every decision and nomination has its own page, with Copy link to share it. The link you send after proposing a nomination opens the nomination itself, where the nominee can accept.',
           'History links each decided change to its own decision page.',
-          'History filters by type and by period: When picks the last 30 days (the default), 60 or 120 days, the last year, or a date, and a type such as Bans or Removals is searched over the whole period at once.',
+          'History filters by type and by period: When picks the last 30 days (the default), 60 or 120 days, the last year, a date, or Scan all History, back to MINTER’s start in September 2024; a type such as Bans or Removals is searched over the whole period at once.',
           'Comment counts stay right: a reply counts on the closed card as well as in the open thread, and new comments count without a reload (Refresh reads them too).',
           'On a phone, the Approved, Rejected and Considering columns list each Minter Admin in a compact row: a small avatar beside the name, so more fit on screen.',
           'Decisions shows each kind of decision, the nominations waiting for a Minter Admin and the Minter Admin polls in a section of its own colour, with a clearer title.',

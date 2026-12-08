@@ -114,6 +114,19 @@ describe('timeline wording', () => {
     expect(about(B)).toMatchObject({ title: 'Asked to join MINTER', joinRequest: true });
   });
 
+  it('trusts an invite marked from the person’s own history over the rows in hand', () => {
+    const added = {
+      ...tx('GROUP_INVITE', 10, { invitee: A, approvalHeight: 20 }),
+      addsAtOnce: true,
+    };
+    const waiting = tx('GROUP_INVITE', 10, { invitee: B, approvalHeight: 20 });
+    const about = (who: string) =>
+      buildTimeline([added, waiting], CTX).find((e) => e.subject === who);
+    expect(about(A)).toMatchObject({ title: 'Approved and added to MINTER', becameMember: true });
+    expect(about(B)).toMatchObject({ title: 'Approved for MINTER', becameMember: false });
+  });
+
+
   it('words admin changes people proposed about themselves', () => {
     const rows = [
       tx('ADD_GROUP_ADMIN', 100, { creatorAddress: A, member: A, approvalStatus: 'PENDING' }),
@@ -455,10 +468,11 @@ describe('History: who joined', () => {
       'Asked to join MINTER',
     ]);
     expect(titles(JOINERS.quick.address)).toEqual(['Approved for MINTER', 'Joined MINTER']);
-    // One history read for each join the window takes for a join request; none for Quinn's.
-    expect(fetchCallsFor(`/transactions/search?address=${JOINERS.window.address}`)).toHaveLength(1);
-    expect(fetchCallsFor(`/transactions/search?address=${JOINERS.asked.address}`)).toHaveLength(1);
-    expect(fetchCallsFor(`/transactions/search?address=${JOINERS.quick.address}`)).toHaveLength(0);
+    // Bea's join request is older than the window: the approval added Bea at once.
+    expect(titles(JOINERS.before.address)).toEqual(['Approved and added to MINTER']);
+    // Each person's history is read once, for the joins and approved invites the window can't explain.
+    for (const { address } of Object.values(JOINERS))
+      expect(fetchCallsFor(`/transactions/search?address=${address}`)).toHaveLength(1);
   });
 });
 

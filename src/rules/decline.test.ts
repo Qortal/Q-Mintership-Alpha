@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { fakeAddress } from '../../e2e/world.mjs';
 import type { TxRow } from '../data/types';
-import { DECLINE_TITLE, isDeclineIn, isJoinIn, joinRequestStory, markDeclines } from './decline';
+import {
+  DECLINE_TITLE,
+  isAddedIn,
+  isDeclineIn,
+  isJoinIn,
+  joinRequestStory,
+  markDeclines,
+} from './decline';
 import { decisionTitle } from './decision';
 
 const me = fakeAddress('decline-me');
@@ -120,6 +127,17 @@ describe('which joins made a member', () => {
   it('ignores other people’s joins', () => {
     const other = { ...join(300), creatorAddress: fakeAddress('someone-else') };
     expect(isJoinIn(joinRequestStory(me, [invite(100, 200), other]), other)).toBeUndefined();
+  });
+
+  it('an approved invite adds someone who asked to join at once; otherwise it waits for them', () => {
+    const added = invite(150, 200);
+    const waiting = invite(300, 350);
+    // Asked, approved (a member at once), left, invited again, joined.
+    const story = joinRequestStory(me, [join(400), waiting, leave(250), added, join(100)]);
+    expect(isAddedIn(story, added)).toBe(true);
+    expect(isAddedIn(story, waiting)).toBe(false);
+    // An invite the history read doesn't hold: it can't say.
+    expect(isAddedIn(story, invite(500, 600))).toBeUndefined();
   });
 });
 

@@ -6,8 +6,9 @@
  * is the same GROUP_KICK as a removal, so which one it is comes from the
  * person's join request: the join requests list while it waits, their
  * MINTER history once decided. The same walk of their history tells each of
- * their JOIN_GROUPs that made them a member from one that only asked to join.
- * Pure; the loaders feed it.
+ * their JOIN_GROUPs that made them a member from one that only asked to join,
+ * and each approved invite that added them at once from one that waited for
+ * them. Pure; the loaders feed it.
  */
 import type { TxRow } from '../data/types';
 
@@ -38,6 +39,10 @@ export interface JoinRequestStory {
   joined: Set<string>;
   /** The account's JOIN_GROUPs that only asked to join. */
   asked: Set<string>;
+  /** Approved invites that added the account at once: it had asked to join. */
+  added: Set<string>;
+  /** Approved invites that waited for the account to join. */
+  invited: Set<string>;
 }
 
 const APPLIED = new Set(['APPROVED', 'NOT_REQUIRED']);
@@ -87,6 +92,8 @@ export function joinRequestStory(address: string, history: readonly TxRow[]): Jo
     proposedAsDecline: new Set(),
     joined: new Set(),
     asked: new Set(),
+    added: new Set(),
+    invited: new Set(),
   };
   let member = false;
   let invite = false;
@@ -110,8 +117,13 @@ export function joinRequestStory(address: string, history: readonly TxRow[]): Jo
         [member, invite] = [false, false];
         break;
       case 'GROUP_INVITE':
-        if (request) [member, request] = [true, false];
-        else invite = true;
+        if (request) {
+          [member, request] = [true, false];
+          story.added.add(tx.signature);
+        } else {
+          invite = true;
+          story.invited.add(tx.signature);
+        }
         break;
       case 'CANCEL_GROUP_INVITE':
         invite = false;
@@ -154,6 +166,19 @@ export function isJoinIn(
 ): boolean | undefined {
   if (story.joined.has(tx.signature)) return true;
   return story.asked.has(tx.signature) ? false : undefined;
+}
+
+/**
+ * Whether an approved invite added the account at once (true: it had asked
+ * to join) or waited for it to join (false); undefined when the history
+ * walked doesn't hold it applied.
+ */
+export function isAddedIn(
+  story: JoinRequestStory,
+  tx: Pick<TxRow, 'signature'>
+): boolean | undefined {
+  if (story.added.has(tx.signature)) return true;
+  return story.invited.has(tx.signature) ? false : undefined;
 }
 
 /** A group change about `address` (a cancelled invite in their own history that they didn't make is about them). */

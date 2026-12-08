@@ -258,6 +258,10 @@ describe('History page: filters', () => {
     ).toBeInTheDocument();
     expect(within(await itemOf(JOINERS.quick.name)).getByText('Joined MINTER')).toBeInTheDocument();
     expect(within(await itemOf(JOINERS.window.name)).getByText('Joined MINTER')).toBeInTheDocument();
+    // Bea asked to join before the period: the approval inside it added Bea.
+    expect(
+      within(await itemOf(JOINERS.before.name)).getByText('Approved and added to MINTER')
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Join requests' }));
     const requests = await screen.findByRole('group', {
@@ -266,6 +270,7 @@ describe('History page: filters', () => {
     expect(await within(requests).findByText(JOINERS.asked.name)).toBeInTheDocument();
     expect(within(requests).queryByText(JOINERS.quick.name)).toBeNull();
     expect(within(requests).queryByText(JOINERS.window.name)).toBeNull();
+    expect(within(requests).queryByText(JOINERS.before.name)).toBeNull();
   });
 
   it('opens on the type and period a link names, as Back from a decision does', async () => {

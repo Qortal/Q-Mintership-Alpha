@@ -91,7 +91,7 @@ export function addDecline(world: World): {
   waiting: { signature: string; subject: string };
   declined: { address: string; join: string; kick: string };
 };
-type JoinerKey = 'asked' | 'quick' | 'window';
+type JoinerKey = 'asked' | 'quick' | 'window' | 'before';
 export const JOINERS: Record<JoinerKey, { address: string; name: string }>;
 export function addJoins(
   world: World

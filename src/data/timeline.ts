@@ -14,10 +14,12 @@
  * block by block, a block's own transactions before what the Minter Admins'
  * signatures apply in it. So is whether a kick declined a join request
  * ("Join request declined", rules/decline.ts) or removed a member. History's
- * windows also mark each kick, and each JOIN_GROUP with no approved invite
- * before it in the window, from the person's own history
+ * windows also mark each kick, each JOIN_GROUP with no approved invite before
+ * it in the window, and each approved invite with no JOIN_GROUP of its
+ * invitee before it in the window, from the person's own history
  * (withOwnHistoryMarks): the window rarely holds a kicked person's join
- * request, and may not hold the invite that let a joiner in.
+ * request, and may not hold the invite that let a joiner in or the join
+ * request an invite answered.
  */
 import {
   decisionKind,
@@ -28,6 +30,7 @@ import {
 } from '../rules/decision';
 import {
   DECLINED_TITLE,
+  isAddedIn,
   isDeclineIn,
   isJoinIn,
   joinRequestStory,
@@ -265,10 +268,12 @@ export function buildTimeline(rows: TxRow[], ctx: TimelineContext): TimelineEven
       title = 'Stepped down as Minter Admin';
     } else if (e.kind === 'invite') {
       const old = e.tx.approvalStatus === 'NOT_REQUIRED';
-      if (s?.request) {
+      // Marked from the invitee's own history (History's windows), which holds what came before these rows.
+      const marked = e.tx.addsAtOnce;
+      if (typeof marked === 'boolean' ? marked : s?.request) {
         title = 'Approved and added to MINTER';
-        becameMember = !s.member;
-        Object.assign(s, { member: true, request: false, invite: false });
+        becameMember = !s?.member;
+        if (s) Object.assign(s, { member: true, request: false, invite: false });
       } else {
         title = old ? 'Invited to MINTER' : 'Approved for MINTER';
         if (s) s.invite = true;
@@ -400,8 +405,9 @@ export interface HistoryWindow {
 /**
  * MINTER's group transactions in window `index` (0 = the last 30 days before
  * `anchor`, 1 = the 30 days before that, …): decisions with txGroupId 694 and
- * MINTER joins and leaves, with kicks and joins marked from the person's own
- * history (withOwnHistoryMarks; key `timeline:<anchor height>:<index>`).
+ * MINTER joins and leaves, with kicks, joins and invites marked from the
+ * person's own history (withOwnHistoryMarks; key
+ * `timeline:<anchor height>:<index>`).
  */
 export function loadHistoryWindow(
   anchor: HistoryAnchor,
@@ -498,36 +504,90 @@ export async function declineMarks(
   return kickMarks(kicks, await ownStories(kicks.map((tx) => tx.member as string)));
 }
 
+/** An applied MINTER invite, with the block it took effect in. */
+interface AppliedInvite {
+  tx: TxRow;
+  invitee: string;
+  height: number;
+}
+
+/** The MINTER invites among `rows` that were applied (APPROVED, or NOT_REQUIRED from before group approval). */
+function appliedInvites(rows: readonly TxRow[]): AppliedInvite[] {
+  const invites: AppliedInvite[] = [];
+  for (const tx of rows) {
+    if (tx.type !== 'GROUP_INVITE' || !tx.invitee || !isMinterTx(tx)) continue;
+    if (tx.approvalStatus !== 'APPROVED' && tx.approvalStatus !== 'NOT_REQUIRED') continue;
+    const height = typeof tx.approvalHeight === 'number' ? tx.approvalHeight : tx.blockHeight;
+    if (typeof height === 'number') invites.push({ tx, invitee: tx.invitee, height });
+  }
+  return invites;
+}
+
+/** A MINTER JOIN_GROUP with its creator and block. */
+type MinterJoin = TxRow & { creatorAddress: string; blockHeight: number };
+
+/** The MINTER JOIN_GROUPs among `rows`. */
+function minterJoins(rows: readonly TxRow[]): MinterJoin[] {
+  return rows.filter(
+    (tx): tx is MinterJoin =>
+      tx.type === 'JOIN_GROUP' &&
+      isMinterTx(tx) &&
+      typeof tx.creatorAddress === 'string' &&
+      typeof tx.blockHeight === 'number'
+  );
+}
+
+/** The lowest height for each address. */
+function earliest(entries: Iterable<[string, number]>): Map<string, number> {
+  const first = new Map<string, number>();
+  for (const [address, height] of entries)
+    first.set(address, Math.min(height, first.get(address) ?? Infinity));
+  return first;
+}
+
 /**
  * The MINTER JOIN_GROUPs among `rows` with no approved invite for their
  * creator before them in `rows`: the rows alone take each for a join
  * request, whatever came before them.
  */
 export function joinsToCheck(rows: readonly TxRow[]): TxRow[] {
-  const invitedAt = new Map<string, number>();
-  for (const tx of rows) {
-    if (tx.type !== 'GROUP_INVITE' || !tx.invitee || !isMinterTx(tx)) continue;
-    if (tx.approvalStatus !== 'APPROVED' && tx.approvalStatus !== 'NOT_REQUIRED') continue;
-    const height = typeof tx.approvalHeight === 'number' ? tx.approvalHeight : tx.blockHeight;
-    if (typeof height !== 'number') continue;
-    invitedAt.set(tx.invitee, Math.min(height, invitedAt.get(tx.invitee) ?? Infinity));
-  }
-  return rows.filter(
-    (tx) =>
-      tx.type === 'JOIN_GROUP' &&
-      isMinterTx(tx) &&
-      typeof tx.creatorAddress === 'string' &&
-      typeof tx.blockHeight === 'number' &&
-      !((invitedAt.get(tx.creatorAddress) ?? Infinity) < tx.blockHeight)
+  const invitedAt = earliest(
+    appliedInvites(rows).map((i): [string, number] => [i.invitee, i.height])
+  );
+  return minterJoins(rows).filter(
+    (tx) => !((invitedAt.get(tx.creatorAddress) ?? Infinity) < tx.blockHeight)
+  );
+}
+
+/**
+ * The applied MINTER invites among `rows` with no MINTER JOIN_GROUP of
+ * their invitee in `rows` at or before the block they took effect in: the
+ * rows alone take each for an invite that waits for them, whatever came
+ * before them.
+ */
+export function invitesToCheck(rows: readonly TxRow[]): TxRow[] {
+  const joinedAt = earliest(
+    minterJoins(rows).map((tx): [string, number] => [tx.creatorAddress, tx.blockHeight])
+  );
+  return appliedInvites(rows)
+    .filter((i) => !((joinedAt.get(i.invitee) ?? Infinity) <= i.height))
+    .map((i) => i.tx);
+}
+
+/** A mark buildTimeline reads from a row, set from the person's own history. */
+type RowMark = 'declinesJoinRequest' | 'makesMember' | 'addsAtOnce';
+
+/** The rows with `key` set on each marked row. */
+function withMarks(rows: TxRow[], key: RowMark, marks: ReadonlyMap<string, boolean>): TxRow[] {
+  if (!marks.size) return rows;
+  return rows.map((tx) =>
+    marks.has(tx.signature) ? { ...tx, [key]: marks.get(tx.signature) } : tx
   );
 }
 
 /** The rows with each marked JOIN_GROUP's `makesMember` set (buildTimeline reads it). */
 export function withJoinMarks(rows: TxRow[], marks: ReadonlyMap<string, boolean>): TxRow[] {
-  if (!marks.size) return rows;
-  return rows.map((tx) =>
-    marks.has(tx.signature) ? { ...tx, makesMember: marks.get(tx.signature) } : tx
-  );
+  return withMarks(rows, 'makesMember', marks);
 }
 
 /**
@@ -547,32 +607,49 @@ export function loadDeclineMarks(
 
 /** The rows with each marked kick's `declinesJoinRequest` set (buildTimeline reads it). */
 export function withDeclineMarks(rows: TxRow[], marks: ReadonlyMap<string, boolean>): TxRow[] {
-  if (!marks.size) return rows;
-  return rows.map((tx) =>
-    marks.has(tx.signature) ? { ...tx, declinesJoinRequest: marks.get(tx.signature) } : tx
-  );
+  return withMarks(rows, 'declinesJoinRequest', marks);
 }
 
 /**
- * `rows` with every kick marked (declineMarks) and every JOIN_GROUP the rows
- * can't explain (joinsToCheck) marked from its creator's own history, for
- * History's windows: each person's history is read once. A join is marked
- * only from a history read whole.
+ * `rows` with every kick marked (declineMarks), and every JOIN_GROUP and
+ * approved invite the rows can't explain (joinsToCheck, invitesToCheck)
+ * marked from the person's own history, for History's windows: each
+ * person's history is read once. Joins and invites are marked only from a
+ * history read whole.
  */
 export async function withOwnHistoryMarks(rows: TxRow[]): Promise<TxRow[]> {
   const kicks = kicksIn(rows);
   const joins = joinsToCheck(rows);
+  const invites = invitesToCheck(rows);
   const stories = await ownStories([
     ...kicks.map((tx) => tx.member as string),
     ...joins.map((tx) => tx.creatorAddress as string),
+    ...invites.map((tx) => tx.invitee as string),
   ]);
-  const joinMarks = new Map<string, boolean>();
-  for (const tx of joins) {
-    const own = stories.get(tx.creatorAddress as string);
-    const made = own?.whole ? isJoinIn(own.story, tx) : undefined;
-    if (made !== undefined) joinMarks.set(tx.signature, made);
-  }
-  return withJoinMarks(withDeclineMarks(rows, kickMarks(kicks, stories)), joinMarks);
+  const wholeMarks = (
+    txs: readonly TxRow[],
+    person: (tx: TxRow) => string,
+    read: (story: JoinRequestStory, tx: TxRow) => boolean | undefined
+  ) => {
+    const marks = new Map<string, boolean>();
+    for (const tx of txs) {
+      const own = stories.get(person(tx));
+      const mark = own?.whole ? read(own.story, tx) : undefined;
+      if (mark !== undefined) marks.set(tx.signature, mark);
+    }
+    return marks;
+  };
+  const declines = withMarks(rows, 'declinesJoinRequest', kickMarks(kicks, stories));
+  const joined = withMarks(
+    declines,
+    'makesMember',
+    wholeMarks(joins, (tx) => tx.creatorAddress as string, isJoinIn)
+  );
+  return withMarks(
+    joined,
+    'addsAtOnce',
+    wholeMarks(invites, (tx) => tx.invitee as string, isAddedIn)
+  );
 }
 
 /**

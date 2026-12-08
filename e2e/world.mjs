@@ -1862,10 +1862,12 @@ export const JOINERS = {
   quick: { address: fakeAddress('joiner-quick'), name: 'Quinn Quick' },
   /** Their invite was approved before History's first 30 days; they joined inside them. */
   window: { address: fakeAddress('joiner-window'), name: 'Wes Window' },
+  /** Asked to join before History's first 30 days; an invite approved inside them added them at once. */
+  before: { address: fakeAddress('joiner-before'), name: 'Bea Before' },
 };
 
 /**
- * Add three joins to the world, each with its approved invite:
+ * Add four joins to the world, each with its approved invite:
  *
  * - Asa Asked sent a JOIN_GROUP 12,000 blocks ago, before any invite: a
  *   join request. An invite approved 11,000 blocks ago added Asa at once.
@@ -1874,6 +1876,8 @@ export const JOINERS = {
  *   block, so by the times alone it comes before the approval.
  * - Wes Window's invite was approved 39,500 blocks ago (about 33 days), and
  *   Wes joined 33,000 blocks ago (about 28 days).
+ * - Bea Before asked to join 45,000 blocks ago (about 38 days), and an
+ *   invite approved 5,000 blocks ago added Bea at once.
  *
  * Returns the JOIN_GROUP and invite signatures, by person.
  */
@@ -1932,6 +1936,7 @@ export function addJoins(world) {
     joinSignedEarly: 15 * 60_000,
   });
   add('window', { invite: TIP - 40_000, approved: TIP - 39_500, join: TIP - 33_000 });
+  add('before', { join: TIP - 45_000, invite: TIP - 6_000, approved: TIP - 5_000 });
   return out;
 }
 

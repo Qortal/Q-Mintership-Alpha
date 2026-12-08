@@ -301,6 +301,8 @@ export function buildTimeline(rows: TxRow[], ctx: TimelineContext): TimelineEven
         endedMembership = true;
         Object.assign(s, { member: false, invite: false });
       }
+      // As in rules/decline.ts: a cancelled invite can't let them in.
+      if (s && e.kind === 'cancelInvite') s.invite = false;
     }
     return {
       ...e,

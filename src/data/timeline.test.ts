@@ -126,6 +126,24 @@ describe('timeline wording', () => {
     expect(about(B)).toMatchObject({ title: 'Approved for MINTER', becameMember: false });
   });
 
+  it('an approved cancellation takes the invite away: a later join asks, and the next invite adds them', () => {
+    const rows = [
+      tx('GROUP_INVITE', 100, { invitee: A, txGroupId: 0, approvalStatus: 'NOT_REQUIRED' }),
+      tx('CANCEL_GROUP_INVITE', 200, { invitee: A, approvalHeight: 210 }),
+      tx('JOIN_GROUP', 300, { creatorAddress: A, txGroupId: 0, approvalStatus: 'NOT_REQUIRED' }),
+      tx('GROUP_INVITE', 400, { invitee: A, approvalHeight: 420 }),
+    ];
+    expect(
+      buildTimeline(rows, CTX)
+        .map((e) => [e.title, e.becameMember])
+        .reverse()
+    ).toEqual([
+      ['Invited to MINTER', false],
+      ['Approved invite cancelled', false],
+      ['Asked to join MINTER', false],
+      ['Approved and added to MINTER', true],
+    ]);
+  });
 
   it('words admin changes people proposed about themselves', () => {
     const rows = [

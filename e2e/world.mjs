@@ -1983,6 +1983,63 @@ export function addLateApproval(world) {
   return invite.signature;
 }
 
+// ---- an approved invite older than History's first 30 days that added someone ----
+
+/** The person addOlderJoin() adds. */
+export const OLDER = { address: fakeAddress('older-join'), name: 'Ola Older' };
+
+/**
+ * Add Ola Older's join: Ola asked to join 60,000 blocks ago (about 50 days),
+ * and an invite proposed 52,000 blocks ago and approved 50,000 blocks ago
+ * (about 42 days) added Ola at once. Returns the JOIN_GROUP and invite
+ * signatures.
+ */
+export function addOlderJoin(world) {
+  const admin = fakeAddress('admin-6');
+  const { address, name } = OLDER;
+  world.accounts.set(address, {
+    address,
+    name,
+    level: 0,
+    blocks: 0,
+    publicKey: pk(address),
+    reference: sig(`ref:${address}`),
+    balance: 0.5,
+  });
+  world.names.set(name, address);
+  const join = {
+    type: 'JOIN_GROUP',
+    timestamp: blockTime(TIP - 60_000) - 20_000,
+    reference: sig('r:older:join'),
+    fee: '0.01000000',
+    signature: sig('older:join'),
+    txGroupId: 0,
+    blockHeight: TIP - 60_000,
+    approvalStatus: 'NOT_REQUIRED',
+    creatorAddress: address,
+    joinerPublicKey: pk(address),
+    groupId: GROUP,
+  };
+  const invite = {
+    type: 'GROUP_INVITE',
+    timestamp: blockTime(TIP - 52_000) - 20_000,
+    reference: sig('r:older:invite'),
+    fee: '0.01000000',
+    signature: sig('older:invite'),
+    txGroupId: GROUP,
+    blockHeight: TIP - 52_000,
+    approvalStatus: 'APPROVED',
+    approvalHeight: TIP - 50_000,
+    creatorAddress: admin,
+    adminPublicKey: pk(admin),
+    groupId: GROUP,
+    invitee: address,
+    timeToLive: 864_000,
+  };
+  world.decided.push(join, invite);
+  return { join: join.signature, invite: invite.signature };
+}
+
 // ---- Minter Admin polls (encrypted to the Minter Admins) ---------------------
 
 /**

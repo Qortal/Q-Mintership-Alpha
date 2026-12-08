@@ -5,22 +5,26 @@
  * inside it is there too, and the events are cut at the period's start by
  * when they were decided. Removals and declined
  * join requests are both kicks: kicks are told apart from each person's own
- * history a batch at a time, as the list needs more. Events History's newest
- * window already has are taken from it, with their target changes.
+ * history a batch at a time, as the list needs more, and so are approved
+ * invites that added someone at once. Events History's newest window already
+ * has are taken from it, with their target changes.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { blockAtTimeKey, getBlockAtTime } from '../../data/chain';
 import {
-  KICK_BATCH,
-  kickMarksKey,
-  loadKickMarks,
+  MARK_BATCH,
+  loadMarks,
   loadTypedHistory,
+  marksKey,
   typedHistoryKey,
+  type MarkedKind,
 } from '../../data/historySearch';
 import {
   buildTimeline,
+  isAppliedInvite,
   withDeclineMarks,
+  withInviteMarks,
   type HistoryAnchor,
   type TimelineContext,
   type TimelineEvent,
@@ -88,15 +92,21 @@ export function TypedHistory({
     (force) => loadTypedHistory(types, fromHeight as number, anchor.height, { force })
   );
 
-  // Kicks: told apart a batch at a time, newest first.
-  const isKick = filter === 'declined' || filter === 'removal';
-  const kicks = useMemo<TxRow[]>(
-    () => (isKick && rowsQ.data ? rowsQ.data.rows.filter((tx) => tx.type === 'GROUP_KICK') : []),
-    [isKick, rowsQ.data]
+  // Kicks, and approved invites: told apart a batch at a time, newest first.
+  const kind: MarkedKind | null =
+    filter === 'declined' || filter === 'removal' ? 'kick' : filter === 'invite' ? 'invite' : null;
+  const toMark = useMemo<TxRow[]>(
+    () =>
+      kind && rowsQ.data
+        ? rowsQ.data.rows.filter((tx) =>
+            kind === 'kick' ? tx.type === 'GROUP_KICK' : isAppliedInvite(tx)
+          )
+        : [],
+    [kind, rowsQ.data]
   );
   const [batches, setBatches] = useState(1);
-  const marksQ = useQuery(isKick && rowsQ.data ? kickMarksKey(kicks, batches) : null, () =>
-    loadKickMarks(kicks, batches)
+  const marksQ = useQuery(kind && rowsQ.data ? marksKey(kind, toMark, batches) : null, () =>
+    loadMarks(kind as MarkedKind, toMark, batches)
   );
   // Keep what is marked on screen while the next batch is read.
   const [marked, setMarked] = useState<{ marks: Map<string, boolean>; batches: number } | null>(
@@ -105,15 +115,20 @@ export function TypedHistory({
   useEffect(() => {
     if (marksQ.data) setMarked({ marks: marksQ.data, batches });
   }, [marksQ.data, batches]);
-  const checked = isKick && marked ? Math.min(kicks.length, marked.batches * KICK_BATCH) : 0;
-  const moreKicks = isKick && checked < kicks.length;
+  const checked = kind && marked ? Math.min(toMark.length, marked.batches * MARK_BATCH) : 0;
+  const moreToCheck = kind !== null && checked < toMark.length;
 
   const events = useMemo<TimelineEvent[] | null>(() => {
     if (!rowsQ.data) return null;
     let rows = rowsQ.data.rows;
-    if (isKick) {
+    if (kind) {
       if (!marked) return null;
-      rows = withDeclineMarks(kicks.slice(0, checked), marked.marks);
+      if (kind === 'kick') rows = withDeclineMarks(toMark.slice(0, checked), marked.marks);
+      else {
+        // Every invite newer than the newest approved one not checked yet.
+        const next = toMark[checked];
+        rows = withInviteMarks(next ? rows.slice(0, rows.indexOf(next)) : rows, marked.marks);
+      }
     }
     const fromWindows = new Map(known.map((e) => [e.signature, e]));
     return buildTimeline(rows, ctx)
@@ -121,14 +136,14 @@ export function TypedHistory({
       .map((e) => fromWindows.get(e.signature) ?? e)
       .filter((e) => matchesHistoryFilter(e, filter))
       .filter((e) => e.at >= startMs);
-  }, [rowsQ.data, isKick, marked, kicks, checked, known, ctx, filter, startMs]);
+  }, [rowsQ.data, kind, marked, toMark, checked, known, ctx, filter, startMs]);
 
-  // Mark more kicks while the list has fewer than it shows.
-  const marking = isKick && marksQ.fetching;
+  // Mark more while the list has fewer than it shows.
+  const marking = kind !== null && marksQ.fetching;
   useEffect(() => {
-    if (events && events.length < shown && moreKicks && !marking && marked?.batches === batches)
+    if (events && events.length < shown && moreToCheck && !marking && marked?.batches === batches)
       setBatches((b) => b + 1);
-  }, [events, shown, moreKicks, marking, marked, batches]);
+  }, [events, shown, moreToCheck, marking, marked, batches]);
 
   const error = startBlock.error ?? rowsQ.error ?? marksQ.error;
   if (!events && (startBlock.isError || rowsQ.isError || marksQ.isError)) {
@@ -149,7 +164,7 @@ export function TypedHistory({
   if (!events) {
     return <ListSkeleton count={3} label={`Searching MINTER's history: ${label}`} />;
   }
-  if (!events.length && !moreKicks) {
+  if (!events.length && !moreToCheck) {
     return (
       <EmptyState
         title={`Nothing under “${label}” ${scope}.`}
@@ -180,18 +195,18 @@ export function TypedHistory({
       {marksQ.isError ? (
         <ErrorState
           compact
-          title="Couldn't check older kicks."
+          title={`Couldn't check older ${kind === 'invite' ? 'invites' : 'kicks'}.`}
           error={marksQ.error}
           onRetry={() => void marksQ.refetch()}
         />
       ) : null}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
         <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 200px' }}>
-          {moreKicks
-            ? `${plural(events.length, 'event')} so far: checked the newest ${formatCount(checked)} of ${plural(kicks.length, 'kick')} ${scope}.`
+          {moreToCheck
+            ? `${plural(events.length, 'event')} so far: checked the newest ${formatCount(checked)} of ${plural(toMark.length, kind === 'invite' ? 'approved invite' : 'kick')} ${scope}.`
             : `${plural(events.length, 'event')} ${scope}.`}
         </Typography>
-        {events.length > shown || moreKicks ? (
+        {events.length > shown || moreToCheck ? (
           <Button
             variant="outlined"
             onClick={() => setShown((n) => n + TYPED_PAGE)}

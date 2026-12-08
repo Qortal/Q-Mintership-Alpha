@@ -513,12 +513,21 @@ interface AppliedInvite {
   height: number;
 }
 
-/** The MINTER invites among `rows` that were applied (APPROVED, or NOT_REQUIRED from before group approval). */
+/** An applied MINTER invite: APPROVED, or NOT_REQUIRED from before group approval. */
+export function isAppliedInvite(tx: TxRow): boolean {
+  return (
+    tx.type === 'GROUP_INVITE' &&
+    Boolean(tx.invitee) &&
+    isMinterTx(tx) &&
+    (tx.approvalStatus === 'APPROVED' || tx.approvalStatus === 'NOT_REQUIRED')
+  );
+}
+
+/** The applied MINTER invites among `rows`. */
 function appliedInvites(rows: readonly TxRow[]): AppliedInvite[] {
   const invites: AppliedInvite[] = [];
   for (const tx of rows) {
-    if (tx.type !== 'GROUP_INVITE' || !tx.invitee || !isMinterTx(tx)) continue;
-    if (tx.approvalStatus !== 'APPROVED' && tx.approvalStatus !== 'NOT_REQUIRED') continue;
+    if (!isAppliedInvite(tx) || !tx.invitee) continue;
     const height = typeof tx.approvalHeight === 'number' ? tx.approvalHeight : tx.blockHeight;
     if (typeof height === 'number') invites.push({ tx, invitee: tx.invitee, height });
   }
@@ -612,6 +621,41 @@ export function withDeclineMarks(rows: TxRow[], marks: ReadonlyMap<string, boole
   return withMarks(rows, 'declinesJoinRequest', marks);
 }
 
+/** Marks read from each person's story where their history was read whole, by signature. */
+function wholeStoryMarks(
+  txs: readonly TxRow[],
+  stories: ReadonlyMap<string, OwnStory>,
+  person: (tx: TxRow) => string,
+  read: (story: JoinRequestStory, tx: TxRow) => boolean | undefined
+): Map<string, boolean> {
+  const marks = new Map<string, boolean>();
+  for (const tx of txs) {
+    const own = stories.get(person(tx));
+    const mark = own?.whole ? read(own.story, tx) : undefined;
+    if (mark !== undefined) marks.set(tx.signature, mark);
+  }
+  return marks;
+}
+
+const inviteeOf = (tx: TxRow) => tx.invitee as string;
+
+/**
+ * Whether each applied MINTER invite among `rows` added its invitee at once
+ * (they had asked to join), by signature, from the invitee's own MINTER
+ * history (the cached read their page makes, four at a time). Invites whose
+ * invitee's history can't be read whole are left out.
+ */
+export async function inviteMarks(rows: readonly TxRow[]): Promise<Map<string, boolean>> {
+  const invites = appliedInvites(rows).map((i) => i.tx);
+  const stories = await ownStories(invites.map(inviteeOf));
+  return wholeStoryMarks(invites, stories, inviteeOf, isAddedIn);
+}
+
+/** The rows with each marked invite's `addsAtOnce` set (buildTimeline reads it). */
+export function withInviteMarks(rows: TxRow[], marks: ReadonlyMap<string, boolean>): TxRow[] {
+  return withMarks(rows, 'addsAtOnce', marks);
+}
+
 /**
  * `rows` with every kick marked (declineMarks), and every JOIN_GROUP and
  * approved invite the rows can't explain (joinsToCheck, invitesToCheck)
@@ -626,32 +670,15 @@ export async function withOwnHistoryMarks(rows: TxRow[]): Promise<TxRow[]> {
   const stories = await ownStories([
     ...kicks.map((tx) => tx.member as string),
     ...joins.map((tx) => tx.creatorAddress as string),
-    ...invites.map((tx) => tx.invitee as string),
+    ...invites.map(inviteeOf),
   ]);
-  const wholeMarks = (
-    txs: readonly TxRow[],
-    person: (tx: TxRow) => string,
-    read: (story: JoinRequestStory, tx: TxRow) => boolean | undefined
-  ) => {
-    const marks = new Map<string, boolean>();
-    for (const tx of txs) {
-      const own = stories.get(person(tx));
-      const mark = own?.whole ? read(own.story, tx) : undefined;
-      if (mark !== undefined) marks.set(tx.signature, mark);
-    }
-    return marks;
-  };
   const declines = withMarks(rows, 'declinesJoinRequest', kickMarks(kicks, stories));
   const joined = withMarks(
     declines,
     'makesMember',
-    wholeMarks(joins, (tx) => tx.creatorAddress as string, isJoinIn)
+    wholeStoryMarks(joins, stories, (tx) => tx.creatorAddress as string, isJoinIn)
   );
-  return withMarks(
-    joined,
-    'addsAtOnce',
-    wholeMarks(invites, (tx) => tx.invitee as string, isAddedIn)
-  );
+  return withInviteMarks(joined, wholeStoryMarks(invites, stories, inviteeOf, isAddedIn));
 }
 
 /**

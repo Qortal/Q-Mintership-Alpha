@@ -6,18 +6,28 @@
  * every group's joins in a block window, so they stay in History's 30-day
  * windows (data/timeline.ts).
  *
- * A kick declined a join request or removed a member; which one is read
- * from the kicked person's own history (declineMarks), so kicks are marked
- * in batches, newest first, each batch kept for the session.
+ * A kick declined a join request or removed a member, and an approved invite
+ * either added someone at once (they had asked to join) or waited for them to
+ * join; which one is read from the person's own history (declineMarks,
+ * inviteMarks), so kicks and approved invites are marked in batches, newest
+ * first, each batch kept for the session.
  */
 import { fetchQuery } from './query';
 import { getDecisionsInRange } from './txs';
-import { declineMarks } from './timeline';
+import { declineMarks, inviteMarks } from './timeline';
 import type { GroupTxType, TxRow } from './types';
 import type { PagedResult } from './core';
 
-/** Kicks marked per batch: each kicked person's history is one read. */
-export const KICK_BATCH = 20;
+/** Rows marked per batch: each person's history is one read. */
+export const MARK_BATCH = 20;
+
+/** What a batch marks: kicks (declined a join request?) or approved invites (added at once?). */
+export type MarkedKind = 'kick' | 'invite';
+
+const MARK: Record<MarkedKind, (batch: readonly TxRow[]) => Promise<Map<string, boolean>>> = {
+  kick: (batch) => declineMarks(batch),
+  invite: (batch) => inviteMarks(batch),
+};
 
 export function typedHistoryKey(
   types: readonly GroupTxType[],
@@ -44,34 +54,35 @@ export function loadTypedHistory(
   );
 }
 
-/** declineMarks for one batch of kicks, kept for the session (key `kickmarks:<first>:<last>`). */
-function loadKickBatch(batch: readonly TxRow[]): Promise<Map<string, boolean>> {
+/** The marks for one batch, kept for the session (key `<kind>marks:<first>:<last>:<count>`). */
+function loadBatch(kind: MarkedKind, batch: readonly TxRow[]): Promise<Map<string, boolean>> {
   const first = batch[0]?.signature ?? '';
   const last = batch[batch.length - 1]?.signature ?? '';
-  return fetchQuery(`kickmarks:${first}:${last}:${batch.length}`, () => declineMarks(batch), {
+  return fetchQuery(`${kind}marks:${first}:${last}:${batch.length}`, () => MARK[kind](batch), {
     ttlMs: 30 * 60_000,
   });
 }
 
-export function kickMarksKey(kicks: readonly TxRow[], batches: number): string {
-  return `kickmarks-upto:${kicks[0]?.signature ?? ''}:${kicks.length}:${batches}`;
+export function marksKey(kind: MarkedKind, rows: readonly TxRow[], batches: number): string {
+  return `${kind}marks-upto:${rows[0]?.signature ?? ''}:${rows.length}:${batches}`;
 }
 
 /**
- * Marks for the newest `batches` × KICK_BATCH kicks among `kicks` (newest
- * first): which declined a join request (key kickMarksKey). Batches already
- * marked come from the cache, so asking for one more reads only the new one.
+ * Marks for the newest `batches` × MARK_BATCH rows among `rows` (newest
+ * first, all of one kind; key marksKey). Batches already marked come from
+ * the cache, so asking for one more reads only the new one.
  */
-export function loadKickMarks(
-  kicks: readonly TxRow[],
+export function loadMarks(
+  kind: MarkedKind,
+  rows: readonly TxRow[],
   batches: number
 ): Promise<Map<string, boolean>> {
   return fetchQuery(
-    kickMarksKey(kicks, batches),
+    marksKey(kind, rows, batches),
     async () => {
       const parts: Array<Promise<Map<string, boolean>>> = [];
-      for (let i = 0; i < batches && i * KICK_BATCH < kicks.length; i++)
-        parts.push(loadKickBatch(kicks.slice(i * KICK_BATCH, (i + 1) * KICK_BATCH)));
+      for (let i = 0; i < batches && i * MARK_BATCH < rows.length; i++)
+        parts.push(loadBatch(kind, rows.slice(i * MARK_BATCH, (i + 1) * MARK_BATCH)));
       const marks = new Map<string, boolean>();
       for (const part of await Promise.all(parts)) for (const [k, v] of part) marks.set(k, v);
       return marks;

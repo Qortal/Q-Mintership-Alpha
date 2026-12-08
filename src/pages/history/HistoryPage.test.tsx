@@ -9,9 +9,11 @@ import {
   DECLINED,
   JOINERS,
   LATE,
+  OLDER,
   addDecline,
   addJoins,
   addLateApproval,
+  addOlderJoin,
   answerDecrypt,
 } from '../../../e2e/world.mjs';
 import { withAdminPolls } from '../../test/adminPolls';
@@ -281,6 +283,19 @@ describe('History page: filters', () => {
     expect(within(requests).queryByText(JOINERS.quick.name)).toBeNull();
     expect(within(requests).queryByText(JOINERS.window.name)).toBeNull();
     expect(within(requests).queryByText(JOINERS.before.name)).toBeNull();
+  });
+
+  it('Invites words an approved invite that added someone who had asked as the windows do', async () => {
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history?type=invite&period=60',
+      setup: (world) => void addOlderJoin(world),
+    });
+    const list = await screen.findByRole('group', {
+      name: 'MINTER events: Invites, newest first',
+    });
+    const item = (await within(list).findByText(OLDER.name)).closest('li') as HTMLElement;
+    expect(within(item).getByText('Approved and added to MINTER')).toBeInTheDocument();
   });
 
   it('lists a decision proposed before the period and approved inside it', async () => {

@@ -780,8 +780,13 @@ export function answerCore(world, pathname, sp) {
     let rows = allTxs(world);
     if (types.length) rows = rows.filter((t) => types.includes(t.type));
     const address = sp.get('address');
+    // Core finds a decided cancelled invite by its invitee too, though its answer leaves the invitee out.
+    const cancelledFor = (t) =>
+      world.decided.includes(t) && world.cancelTargets.get(t.signature)?.invitee === address;
     if (address)
-      rows = rows.filter((t) => t.creatorAddress === address || subjectOf(t) === address);
+      rows = rows.filter(
+        (t) => t.creatorAddress === address || subjectOf(t) === address || cancelledFor(t)
+      );
     const txGroupId = sp.get('txGroupId');
     if (txGroupId) rows = rows.filter((t) => String(t.txGroupId) === txGroupId);
     const start = Number(sp.get('startBlock') || 0);

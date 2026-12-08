@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { fetchCallsFor } from '../test/setup';
 import { ADDR, MS_PER_BLOCK, NOW, TIP, installWorld } from '../test/world';
-import { DECLINED, JOINERS, addDecline, addJoins } from '../../e2e/world.mjs';
+import {
+  DECLINED,
+  JOINERS,
+  UNINVITED,
+  addDecline,
+  addJoins,
+  addUninvited,
+} from '../../e2e/world.mjs';
 import { getAddressHistory } from './txs';
 import {
   banLength,
@@ -491,6 +498,28 @@ describe('History: who joined', () => {
     // Each person's history is read once, for the joins and approved invites the window can't explain.
     for (const { address } of Object.values(JOINERS))
       expect(fetchCallsFor(`/transactions/search?address=${address}`)).toHaveLength(1);
+  });
+
+  it('reads the joiner’s own history when an approved cancellation that names no one lies between their invite and their join', async () => {
+    const { world } = installWorld('learner');
+    const sigs = addUninvited(world);
+    const anchor = { height: TIP, timestamp: NOW };
+    // Una's invite, its cancellation and Una's JOIN_GROUP are all in the sixth window.
+    const window = await loadHistoryWindow(anchor, 5);
+    const row = (signature: string) => window.rows.find((r) => r.signature === signature);
+    expect(row(sigs.invite)).toBeTruthy();
+    expect(row(sigs.join)).toBeTruthy();
+    // Core's answer leaves out whose invite was cancelled.
+    expect(row(sigs.cancel)).toMatchObject({ type: 'CANCEL_GROUP_INVITE' });
+    expect(row(sigs.cancel)?.invitee).toBeUndefined();
+    const events = buildTimeline(window.rows, {
+      msPerBlock: MS_PER_BLOCK,
+      maximumBlockDelay: 10_080,
+    });
+    const titles = events.filter((e) => e.subject === UNINVITED.address).map((e) => e.title);
+    expect(titles).toEqual(['Asked to join MINTER', 'Approved for MINTER']);
+    // One read of Una's own history, for the invite and the join alike.
+    expect(fetchCallsFor(`/transactions/search?address=${UNINVITED.address}`)).toHaveLength(1);
   });
 });
 

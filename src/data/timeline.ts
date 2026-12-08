@@ -557,17 +557,41 @@ function earliest(entries: Iterable<[string, number]>): Map<string, number> {
 }
 
 /**
- * The MINTER JOIN_GROUPs among `rows` with no approved invite for their
- * creator before them in `rows`: the rows alone take each for a join
- * request, whatever came before them.
+ * The blocks of the applied MINTER cancelled invites among `rows` that
+ * don't say whose invite they cancelled (Core's answer leaves the invitee
+ * out).
+ */
+function unnamedCancels(rows: readonly TxRow[]): number[] {
+  return rows
+    .filter(
+      (tx) =>
+        tx.type === 'CANCEL_GROUP_INVITE' &&
+        !tx.invitee &&
+        isMinterTx(tx) &&
+        (tx.approvalStatus === 'APPROVED' || tx.approvalStatus === 'NOT_REQUIRED') &&
+        typeof tx.blockHeight === 'number'
+    )
+    .map((tx) => tx.blockHeight as number);
+}
+
+/**
+ * The MINTER JOIN_GROUPs among `rows` the rows alone can't explain: those
+ * with no applied invite for their creator before them in `rows` (the rows
+ * would take each for a join request, whatever came before them), and those
+ * whose latest such invite is followed, before the join, by a cancelled
+ * invite that doesn't say whose it was (it may have been theirs).
  */
 export function joinsToCheck(rows: readonly TxRow[]): TxRow[] {
-  const invitedAt = earliest(
-    appliedInvites(rows).map((i): [string, number] => [i.invitee, i.height])
-  );
-  return minterJoins(rows).filter(
-    (tx) => !((invitedAt.get(tx.creatorAddress) ?? Infinity) < tx.blockHeight)
-  );
+  const invitedAt = new Map<string, number[]>();
+  for (const i of appliedInvites(rows))
+    invitedAt.set(i.invitee, [...(invitedAt.get(i.invitee) ?? []), i.height]);
+  const cancels = unnamedCancels(rows);
+  return minterJoins(rows).filter((tx) => {
+    const before = (invitedAt.get(tx.creatorAddress) ?? []).filter((h) => h < tx.blockHeight);
+    if (!before.length) return true;
+    const latest = Math.max(...before);
+    return cancels.some((h) => h >= latest && h < tx.blockHeight);
+  });
 }
 
 /**

@@ -287,6 +287,22 @@ describe('History page: filters', () => {
     expect(within(requests).queryByText(JOINERS.before.name)).toBeNull();
   });
 
+  it('Join requests takes a join after its invite was cancelled for a join request', async () => {
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history?type=joinRequest&period=365',
+      setup: (world) => void addUninvited(world),
+    });
+    // A year is twelve windows.
+    const list = await screen.findByRole(
+      'group',
+      { name: 'MINTER events: Join requests, newest first' },
+      { timeout: 6000 }
+    );
+    const item = (await within(list).findByText(UNINVITED.name)).closest('li') as HTMLElement;
+    expect(within(item).getByText('Asked to join MINTER')).toBeInTheDocument();
+  });
+
   it('Invites words an approved invite that added someone who had asked as the windows do', async () => {
     await renderPage(<HistoryPage />, {
       persona: 'learner',

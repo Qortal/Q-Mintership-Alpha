@@ -57,6 +57,42 @@ describe('timeline wording', () => {
     expect(events.map((e) => e.joinRequest)).toEqual([false, false, false, true]);
   });
 
+  it('walks in block order: a join 8 blocks after the approval joins, whatever its time says', () => {
+    // Signed before the time the block pace gives the approval.
+    const signed = 1_000_000_000 + 190 * 60_000;
+    const rows = [
+      tx('GROUP_INVITE', 100, { invitee: A, approvalHeight: 200 }),
+      tx('JOIN_GROUP', 208, {
+        creatorAddress: A,
+        txGroupId: 0,
+        approvalStatus: 'NOT_REQUIRED',
+        timestamp: signed,
+      }),
+    ];
+    const events = buildTimeline(rows, CTX);
+    expect(events.map((e) => [e.title, e.becameMember, e.joinRequest])).toEqual([
+      ['Approved for MINTER', false, false],
+      ['Joined MINTER', true, false],
+    ]);
+    expect(memberSince(events, A)).toBe(signed);
+  });
+
+  it('a block’s own transactions come before what the signatures apply in it', () => {
+    const rows = [
+      tx('GROUP_INVITE', 100, { invitee: A, approvalHeight: 200 }),
+      tx('JOIN_GROUP', 200, {
+        creatorAddress: A,
+        txGroupId: 0,
+        approvalStatus: 'NOT_REQUIRED',
+        timestamp: 1_000_000_000 + 200 * 60_000 + 30_000,
+      }),
+    ];
+    expect(buildTimeline(rows, CTX).map((e) => [e.title, e.becameMember])).toEqual([
+      ['Asked to join MINTER', false],
+      ['Approved and added to MINTER', true],
+    ]);
+  });
+
   it('words admin changes people proposed about themselves', () => {
     const rows = [
       tx('ADD_GROUP_ADMIN', 100, { creatorAddress: A, member: A, approvalStatus: 'PENDING' }),

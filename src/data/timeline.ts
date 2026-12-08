@@ -10,11 +10,12 @@
  *
  * Whether a JOIN_GROUP made someone a member or only asked to join, and
  * whether an approved invite added them at once, depends on what came
- * before; this is worked out from the transactions in hand, oldest first.
- * So is whether a kick declined a join request ("Join request declined",
- * rules/decline.ts) or removed a member; History's windows also mark each
- * kick from the person's own history (withDeclines), since the window
- * rarely holds their join request.
+ * before; this is worked out from the transactions in hand in chain order:
+ * block by block, a block's own transactions before what the Minter Admins'
+ * signatures apply in it. So is whether a kick declined a join request
+ * ("Join request declined", rules/decline.ts) or removed a member; History's
+ * windows also mark each kick from the person's own history (withDeclines),
+ * since the window rarely holds their join request.
  */
 import {
   decisionKind,
@@ -139,15 +140,38 @@ interface PersonState {
   request: boolean;
 }
 
+/** An event before the walk in chain order words it. */
+type BaseEvent = Omit<
+  TimelineEvent,
+  'title' | 'decline' | 'joinRequest' | 'becameMember' | 'endedMembership'
+>;
+
+/** 1 for what the Minter Admins' signatures decided (or their running out), applied after a block's own transactions. */
+function bySignatures(e: BaseEvent): 0 | 1 {
+  return typeof e.tx.approvalHeight === 'number' || e.outcome === 'expired' ? 1 : 0;
+}
+
+/**
+ * Chain order: by the block each event took effect in (or was decided or
+ * proposed in), a block's own transactions before what the signatures apply
+ * in it (as rules/decline.ts walks one account's history), then by time. A
+ * decided event's time is estimated from block heights, so the time alone
+ * orders only events without a block height.
+ */
+function chainOrder(a: BaseEvent, b: BaseEvent): number {
+  const aHeight = a.atHeight ?? a.proposedHeight;
+  const bHeight = b.atHeight ?? b.proposedHeight;
+  if (aHeight === null || bHeight === null) return a.at - b.at;
+  return aHeight - bHeight || bySignatures(a) - bySignatures(b) || a.proposedAt - b.proposedAt;
+}
+
 /**
  * Events from confirmed MINTER group transactions, newest first. Rows that
  * aren't about MINTER, approvals and duplicates are left out.
  */
 export function buildTimeline(rows: TxRow[], ctx: TimelineContext): TimelineEvent[] {
   const seen = new Set<string>();
-  const base: Array<
-    Omit<TimelineEvent, 'title' | 'decline' | 'joinRequest' | 'becameMember' | 'endedMembership'>
-  > = [];
+  const base: BaseEvent[] = [];
   for (const tx of rows) {
     if (!tx || seen.has(tx.signature) || !isMinterTx(tx)) continue;
     const kind = kindOf(tx);
@@ -201,10 +225,8 @@ export function buildTimeline(rows: TxRow[], ctx: TimelineContext): TimelineEven
     });
   }
 
-  // Walk forward in time to tell joins from join requests.
-  const chronological = [...base].sort(
-    (a, b) => a.at - b.at || (a.atHeight ?? 0) - (b.atHeight ?? 0)
-  );
+  // Walk forward in chain order to tell joins from join requests.
+  const chronological = [...base].sort(chainOrder);
   const states = new Map<string, PersonState>();
   const stateOf = (address: string) => {
     let s = states.get(address);

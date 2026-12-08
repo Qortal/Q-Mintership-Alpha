@@ -2,7 +2,7 @@
 
 Who joins the MINTER group (694), and so who mints QORT. MINTER members at level 5+ and Minter Admins nominate; Minter Admins approve, reject, or let it expire. Published on QDN as `qortal://APP/Q-Mintership`.
 
-Version 4.0 is a rewrite on React 19.3 + MUI 9.4. It was first published as **Q-Mintership+** (on QDN from 14 October 2026, 1.0.0 on 20 October), where Minter Admins used it for real nominations, decisions and polls. Q-Mintership 3 (the boards, v3.0.7 as published on QDN) is kept in `legacy/` with its README and CHANGELOG; its cards, polls and comments stay readable in History.
+Version 4.0 is a rewrite on React 19.3 + MUI 9.4. It was first published as **Q-Mintership+** (on QDN from 14 October 2026, 1.0.0 on 20 October), where Minter Admins used it for real nominations, decisions and polls. Q-Mintership 4.0.0 is its last version, 1.0.9, under the original name. Q-Mintership 3 (the boards, v3.0.7 as published on QDN) is kept in `legacy/` with its README and CHANGELOG; its cards, polls and comments stay readable in History.
 
 ## How it works
 
@@ -71,7 +71,7 @@ Then publish the contents of `dist/` as `APP` under the name `Q-Mintership`. To 
 - **Reads** are paged, bounded and cached GETs, never `limit=0`. Busy accounts in the Explorer are read in pages, two searches at a time.
 - **Q-Mintership 3's data** (its cards, polls and comments) is read for History and the Explorer, and never written. It is read by its bodies, so 3.0.7's notification markers in the descriptions (`qmintership:…`) change nothing; 4.0's alerts match its own `qmp-` records, so alerts don't cross between 3.0.7 and 4.0. Its encrypted Admin Board (`MAIL_PRIVATE` `card-MAC-…` and its comments) is read for Minter Admins only, decrypted through Hub's `DECRYPT_DATA` for the signed-in admin; a card posted before they became one stays locked.
 
-The full contract (every identifier, JSON shape, read and Hub request) and the test records are in [docs/apps/Q-Mintership+.md](https://github.com/SJQortal/Q-Apps-Plus/blob/main/docs/apps/Q-Mintership%2B.md).
+The full contract (every identifier, JSON shape, read and Hub request) and the test records are in Q-Mintership+'s brief as it stood at 1.0.9, the code in 4.0.0: [docs/apps/Q-Mintership+.md](https://github.com/SJQortal/Q-Apps-Plus/blob/b15c67257ce809adcae22b060042abea64a5a9da/docs/apps/Q-Mintership%2B.md).
 
 ## Notes for maintainers
 
@@ -79,7 +79,7 @@ The full contract (every identifier, JSON shape, read and Hub request) and the t
 - `src/writes/` holds every write, built from payload builders with tests.
 - `src/data/` holds the reads, and `src/qortal/` the Hub requests.
 - `src/hub-theme/` is the shared theme kit from [SJQortal/Q-Apps-Plus](https://github.com/SJQortal/Q-Apps-Plus), copied in, so it can be edited here like any other source. One edit: Hub's remembered light/dark is under `qmintership-hub-mode` (`boot.ts` and `index.html`), like the app's other keys.
-- `src/constants/plus.ts` holds the few things that differ from the Q-Mintership+ build: the name, the link name, how the copy names Q-Mintership 3, the storage prefix and the About links. Every screen and `index.html` take them from there.
+- `src/constants/plus.ts` holds the app's name, the name in copied `qortal://APP/…` links, how the copy names Q-Mintership 3, the storage prefix and the About links: the few things that differed from the Q-Mintership+ build. Every screen and `index.html` take them from there.
 - **Q-Mintership 3** is no longer reachable once 4.0 is published under `Q-Mintership`, and doesn't need to be: its boards, the encrypted Admin Board included, are read in History. If it is ever published under a name of its own, its `qortal://APP/…` link in `ORIGINAL_APP_LINK` (`src/constants/plus.ts`) brings back a link to it in Settings.
 - **Dropped from Q-Mintership 3:**
   - The forum: Q-Chat and Q-Mail cover discussion, and every decision and nomination has its own comments.
@@ -90,4 +90,4 @@ The full contract (every identifier, JSON shape, read and Hub request) and the t
   - 3.0.7's notification prompt at sign-in: alerts are asked for only when turned on in Settings → Notifications.
   - 3.0.7's in-app preview of a `qortal://` link: links open in a new Hub tab.
   - Posting on the encrypted Admin Board: replaced by Minter Admin polls, notes and comments. Its old cards stay readable in History for Minter Admins.
-- **Updates** are built and tested as Q-Mintership+ in [SJQortal/Q-Apps-Plus](https://github.com/SJQortal/Q-Apps-Plus), published there for the community first, then offered here as pull requests.
+- **Updates** are made here, as pull requests to this repository. Q-Mintership+ ([SJQortal/Q-Apps-Plus](https://github.com/SJQortal/Q-Apps-Plus)) is no longer updated.

@@ -1,8 +1,8 @@
 /**
  * The few things that differ between Q-Mintership and its testground build,
- * Q-Mintership+ (built and tested first in SJQortal/Q-Apps-Plus, then offered
- * here; https://github.com/SJQortal/Q-Apps-Plus/blob/main/docs/RELEASE.md).
- * Every screen takes these from here, so the two builds differ in this file:
+ * Q-Mintership+ (SJQortal/Q-Apps-Plus, no longer updated: its last version,
+ * 1.0.9, is Q-Mintership 4.0.0). Every screen takes these from here, so the
+ * two builds differ in this file:
  *
  * - the app's name, and the name written into copied `qortal://APP/…` links;
  * - how the copy names Q-Mintership 3 (the boards this version replaces,

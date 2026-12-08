@@ -10,8 +10,9 @@
  * many as the period covers and never before MINTER's creation. Windows
  * already read stay cached, so a longer period fetches only the new ones. A
  * period that reaches back before group approval began (decisions then carry
- * txGroupId 0) reads every window from MINTER's start, and those rows tell
- * each story themselves (data/timeline.ts loadWholeHistory). A type of
+ * txGroupId 0) reads every window from MINTER's start, while History's
+ * windows reach it, and those rows tell each story themselves
+ * (data/timeline.ts loadWholeHistory). A type of
  * decision (invites, removals, bans, …) is one search by type over the
  * period instead (TypedHistory.tsx).
  *
@@ -87,6 +88,7 @@ import {
   periodWords,
   searchTypesFor,
   windowsFor,
+  windowsReach,
   type HistoryFilter,
   type HistoryPeriod,
 } from './historyFilters';
@@ -167,7 +169,8 @@ export function ChainHistory() {
   // earliest; a search by type reads the newest one only (its target changes, and what is seen).
   const [limit, setLimit] = useState(FIRST_EVENTS);
   const windowsFrom = Math.max(startMs - maximumBlockDelay * msPerBlock, created ?? 0);
-  // All of it, or from a date before group approval began: every window from MINTER's start.
+  // All of it, or from a date before group approval began: every window from MINTER's start,
+  // while History's windows reach back that far.
   const longView = !search && filter !== 'polls' && period.kind !== 'days';
   const approval = useQuery(
     longView && period.kind === 'from' && anchor ? 'approvalstart:694' : null,
@@ -176,6 +179,8 @@ export function ChainHistory() {
   const whole =
     longView &&
     created !== undefined &&
+    anchor !== null &&
+    windowsReach(created, anchor.timestamp) &&
     (period.kind === 'all' ||
       (approval.data !== undefined &&
         (approval.data === null || windowsFrom < approval.data.timestamp)));

@@ -222,6 +222,11 @@ export function longerPeriodLabel(period: HistoryPeriod): string {
   return `Show ${periodWords(period, 0).replace(/^in /, '')}`;
 }
 
+/** Whether History's windows (HISTORY_MAX_WINDOWS at most) reach back to `startMs` from `anchorMs`. */
+export function windowsReach(startMs: number, anchorMs: number): boolean {
+  return anchorMs - startMs <= HISTORY_MAX_WINDOWS * HISTORY_WINDOW_DAYS * DAY_MS;
+}
+
 /** The 30-day windows that reach back to `startMs` from `anchorMs` (at least 1). */
 export function windowsFor(startMs: number, anchorMs: number): number {
   const days = (anchorMs - startMs) / DAY_MS;

@@ -2211,6 +2211,58 @@ export function addEarlyEra(world) {
   };
 }
 
+// ---- a MINTER older than History reads back ---------------------------------
+
+/** The person addOlderMinter() adds. */
+export const FOUNDER = { address: fakeAddress('founder'), name: 'Flo Founder' };
+
+/**
+ * Make MINTER older than History reads back (36 windows of 30 days): created
+ * 1,200 days ago, with Flo Founder invited before that reach, at block
+ * 1,450,000, and joining inside it, at 1,600,000, both before group approval
+ * (txGroupId 0, NOT_REQUIRED). Returns the signatures.
+ */
+export function addOlderMinter(world) {
+  const admin = fakeAddress('admin-6');
+  const { address, name } = FOUNDER;
+  world.group.created = NOW - 1_200 * 86_400_000;
+  world.accounts.set(address, {
+    address,
+    name,
+    level: 0,
+    blocks: 0,
+    publicKey: pk(address),
+    reference: sig(`ref:${address}`),
+    balance: 0.5,
+  });
+  world.names.set(name, address);
+  const row = (type, h, extra) => {
+    const tx = {
+      type,
+      timestamp: blockTime(h) - 20_000,
+      reference: sig(`r:founder:${type}:${h}`),
+      fee: '0.01000000',
+      signature: sig(`founder:${type}:${h}`),
+      txGroupId: 0,
+      blockHeight: h,
+      approvalStatus: 'NOT_REQUIRED',
+      groupId: GROUP,
+      ...extra,
+    };
+    world.decided.push(tx);
+    return tx.signature;
+  };
+  return {
+    invite: row('GROUP_INVITE', 1_450_000, {
+      creatorAddress: admin,
+      adminPublicKey: pk(admin),
+      invitee: address,
+      timeToLive: 0,
+    }),
+    join: row('JOIN_GROUP', 1_600_000, { creatorAddress: address, joinerPublicKey: pk(address) }),
+  };
+}
+
 // ---- Minter Admin polls (encrypted to the Minter Admins) ---------------------
 
 /**

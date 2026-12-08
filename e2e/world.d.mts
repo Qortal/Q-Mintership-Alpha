@@ -112,6 +112,8 @@ export function addEarlyEra(world: World): {
   cancelled: { invite: string; cancel: string; join: string };
   otherGroup: string;
 };
+export const FOUNDER: { address: string; name: string };
+export function addOlderMinter(world: World): { invite: string; join: string };
 // Minter Admin polls: DOCUMENT_PRIVATE records encrypted to the Minter Admins.
 export function mockEncrypt(publicKeys: string[], data64: string): string;
 export function mockDecrypt(encryptedData: string, publicKey: string): string;

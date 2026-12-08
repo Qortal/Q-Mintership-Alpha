@@ -8,6 +8,7 @@ import { historySeenKey, readHistorySeen } from '../../data/historySeen';
 import {
   DECLINED,
   EARLY,
+  FOUNDER,
   JOINERS,
   LATE,
   OLDER,
@@ -17,6 +18,7 @@ import {
   addJoins,
   addLateApproval,
   addOlderJoin,
+  addOlderMinter,
   addUninvited,
   answerDecrypt,
 } from '../../../e2e/world.mjs';
@@ -547,6 +549,20 @@ describe('History page: before group approval', () => {
     // Before the date: not listed.
     expect(within(list).queryByText(EARLY.invited.name)).toBeNull();
     for (const { address } of Object.values(EARLY)) expect(historyReads(address)).toHaveLength(0);
+  });
+
+  it('of a MINTER older than History reads back, reads a joiner’s own history, as its rows don’t start at MINTER’s start', async () => {
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history?type=joined&period=all',
+      setup: (world) => void addOlderMinter(world),
+    });
+    const joined = await wholeList('MINTER events: Joined MINTER, newest first');
+    // Flo's invite is older than History's first window: Flo's own history has it.
+    expect(
+      within(await itemFor(joined, FOUNDER.name)).getByText('Joined MINTER')
+    ).toBeInTheDocument();
+    expect(historyReads(FOUNDER.address)).toHaveLength(1);
   });
 });
 

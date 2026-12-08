@@ -800,8 +800,8 @@ const didntHappen = (tx: TxRow) =>
   tx.approvalStatus === 'EXPIRED' || tx.approvalStatus === 'REJECTED';
 
 /**
- * All of MINTER's history, the `count` windows back to its start, for a view
- * that reaches back before group approval began (key
+ * All of MINTER's history, the `count` windows back to its start (they must
+ * reach it), for a view that reaches back before group approval began (key
  * `timelines:<anchor height>:<count>:whole`), three windows at a time. Rows
  * from MINTER's start tell each person's story in chain order, so only what
  * they can't tell is marked from the person's own history: a kick that

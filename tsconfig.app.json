@@ -23,6 +23,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  /* "src", never ".": TypeScript mis-reads "." when the path contains "+" (CLAUDE.md). */
+  /* "src", never ".": TypeScript mis-reads "." when the path contains "+". */
   "include": ["src"]
 }

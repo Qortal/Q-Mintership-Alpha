@@ -1,6 +1,6 @@
 /**
  * GET-only access to Core's REST API, with paging that never asks for
- * everything at once (CLAUDE.md rule 4: no `limit=0`, page every list).
+ * everything at once (no `limit=0`: every list is paged).
  *
  * The app never POSTs to the node: every write goes through Hub
  * (qortalRequest), which shows the user what will be signed.

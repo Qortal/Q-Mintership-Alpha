@@ -4,7 +4,9 @@
  * that didn't happen carry a chip saying so. Every decision links to its own
  * page (/decisions/<signature>): open ones to sign or follow, decided ones
  * to see how they ended and whose answers counted. Joins and leaves need no
- * decision, so they have no link.
+ * decision, so they have no link. Core's answer leaves the invitee out of a
+ * cancelled invite: a row on screen reads it from the transaction's bytes
+ * (hooks/useDecisionSubject.ts).
  *
  * With `groupAlike` (the Explorer's Mintership tab), events of one kind
  * that ended the same way the same day are one line ("Made a Minter Admin ·
@@ -39,6 +41,7 @@ import { SmoothReveal } from '../../../components/common/SmoothReveal';
 import { flowColumns, SECTION_COLUMN } from '../../../components/layout/flowColumns';
 import { alikeEvents } from './alikeEvents';
 import { ToneChip } from '../../../components/common/Section';
+import { useDecisionSubject } from '../../../hooks/useDecisionSubject';
 import { useDisplayName } from '../../../hooks/useDisplayName';
 import { adminPollPath, decisionPath, nominationPath } from '../../../routes/paths';
 import { formatCount, formatDate, formatRelative } from '../../../utils/format';
@@ -134,9 +137,9 @@ const ROW_LINK_SX = {
  * ("Open the decision: Approved for MINTER, Ada, 3 Oct 2026"), as a list
  * can hold several of the same kind; it starts with the words on screen.
  */
-function DecidedLink({ event }: { event: TimelineEvent }) {
-  const who = useDisplayName(event.subject ?? '', event.subject ? undefined : null);
-  const what = [event.title, event.subject ? who.label : null, decidedOn(event)]
+function DecidedLink({ event, subject }: { event: TimelineEvent; subject: string | null }) {
+  const who = useDisplayName(subject ?? '', subject ? undefined : null);
+  const what = [event.title, subject ? who.label : null, decidedOn(event)]
     .filter(Boolean)
     .join(', ');
   return (
@@ -169,6 +172,7 @@ function TimelineItem({
   /** Who proposed it when not its creator: an invite's nominator (TimelineListProps). */
   proposerOf?: (event: TimelineEvent) => string | null;
 }) {
+  const subject = useDecisionSubject(event);
   const by = proposerOf?.(event) ?? event.creator;
   const proposer =
     showProposer && by && event.kind !== 'join' && event.kind !== 'leave' ? by : null;
@@ -210,10 +214,10 @@ function TimelineItem({
             />
           ) : null}
         </Box>
-        {showSubject && event.subject ? <PersonChip address={event.subject} size={28} /> : null}
+        {showSubject && subject ? <PersonChip address={subject} size={28} /> : null}
         <Typography component="div" variant="body2" color="text.secondary">
           {when(event, nowMs)}
-          {proposer && proposer !== event.subject ? (
+          {proposer && proposer !== subject ? (
             <>
               {event.outcome === 'pending' ? ' by ' : ' · proposed by '}
               <PersonInline address={proposer} />
@@ -237,7 +241,7 @@ function TimelineItem({
             See it in Decisions
           </Link>
         ) : event.kind !== 'join' && event.kind !== 'leave' ? (
-          <DecidedLink event={event} />
+          <DecidedLink event={event} subject={subject} />
         ) : null}
       </Box>
     </Box>

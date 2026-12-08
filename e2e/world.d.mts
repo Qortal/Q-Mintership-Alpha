@@ -100,6 +100,8 @@ export const LATE: { address: string; name: string };
 export function addLateApproval(world: World): string;
 export const OLDER: { address: string; name: string };
 export function addOlderJoin(world: World): { join: string; invite: string };
+export const UNINVITED: { address: string; name: string };
+export function addUninvited(world: World): { invite: string; cancel: string; join: string };
 // Minter Admin polls: DOCUMENT_PRIVATE records encrypted to the Minter Admins.
 export function mockEncrypt(publicKeys: string[], data64: string): string;
 export function mockDecrypt(encryptedData: string, publicKey: string): string;

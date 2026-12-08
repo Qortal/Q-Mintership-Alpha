@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderPage } from '../../test/render';
 import { fetchCallsFor, mockQortalRequest, qortalCalls, qortalCallsFor } from '../../test/setup';
@@ -10,10 +10,12 @@ import {
   JOINERS,
   LATE,
   OLDER,
+  UNINVITED,
   addDecline,
   addJoins,
   addLateApproval,
   addOlderJoin,
+  addUninvited,
   answerDecrypt,
 } from '../../../e2e/world.mjs';
 import { withAdminPolls } from '../../test/adminPolls';
@@ -486,6 +488,31 @@ describe('History page: links to decisions', () => {
 
     await userEvent.click(toExpired);
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+  });
+
+  it('names whose invite a cancellation took away, read from its bytes for a row on screen', async () => {
+    let sigs: ReturnType<typeof addUninvited> | undefined;
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history?type=cancelInvite&period=365',
+      setup: (world) => void (sigs = addUninvited(world)),
+    });
+    const list = await screen.findByRole('group', {
+      name: 'MINTER events: Cancelled invites, newest first',
+    });
+    const { name } = UNINVITED;
+    // Core's answer leaves the invitee out of a cancelled invite: its raw bytes name Una.
+    const item = await waitFor(() => {
+      const found = itemOf(list, 'Approved invite cancelled', name);
+      expect(found).toBeTruthy();
+      return found;
+    });
+    expect(
+      within(item).getByRole('link', {
+        name: new RegExp(`^Open the decision: Approved invite cancelled, ${name}, \\d`),
+      })
+    ).toHaveAttribute('href', `/decisions/${sigs?.cancel}`);
+    expect(fetchCallsFor(`/transactions/signature/${sigs?.cancel}/raw`)).toHaveLength(1);
   });
 });
 

@@ -22,13 +22,13 @@ import {
   type AnswersRead,
 } from '../../../../data/explorer/answers';
 import { peekQuery } from '../../../../data/query';
+import { useDecisionSubject } from '../../../../hooks/useDecisionSubject';
 import { useQuery } from '../../../../hooks/useQuery';
 import { decisionTitle } from '../../../../rules/decision';
 import { decisionPath } from '../../../../routes/paths';
 import { formatCount, formatDate } from '../../../../utils/format';
 import { answersLeftOut, answersSummary } from './mintershipWords';
 import { FOCUSABLE_ROW_SX, useFocusFallback } from '../names/useShowMore';
-import { useDecisionSubject } from './useDecisionSubject';
 import { Note, SteppedList } from './parts';
 
 function AnswerRow({ answer }: { answer: Answer }) {

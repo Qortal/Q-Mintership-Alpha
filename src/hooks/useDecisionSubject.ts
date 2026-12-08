@@ -2,13 +2,20 @@
  * Who a MINTER decision is about. Core's JSON leaves the invitee out of a
  * cancelled invite, so for those the transaction's raw bytes are read once
  * (key `txraw:<signature>`, kept for the session, shared with the
- * Decisions queue), only for a row on screen.
+ * Decisions queue), only for a row on screen: History's events and the
+ * Explorer's decisions and answers.
  */
-import type { DecisionRef } from '../../../../data/explorer/answers';
-import { getCancelInviteTarget } from '../../../../data/txs';
-import { useQuery } from '../../../../hooks/useQuery';
+import { getCancelInviteTarget } from '../data/txs';
+import { useQuery } from './useQuery';
 
-export function useDecisionSubject(decision: DecisionRef): string | null {
+/** A decision or a History event: its kind, who it is about when known, and its signature. */
+export interface DecisionSubjectOf {
+  kind: string;
+  subject: string | null;
+  signature: string;
+}
+
+export function useDecisionSubject(decision: DecisionSubjectOf): string | null {
   const missing = decision.kind === 'cancelInvite' && !decision.subject;
   const target = useQuery(missing ? `txraw:${decision.signature}` : null, () =>
     getCancelInviteTarget(decision.signature)

@@ -2040,6 +2040,65 @@ export function addOlderJoin(world) {
   return { join: join.signature, invite: invite.signature };
 }
 
+// ---- An approved invite, then its cancellation --------------------------------
+
+export const UNINVITED = { address: fakeAddress('uninvited'), name: 'Una Uninvited' };
+
+/**
+ * Add Una Uninvited: invited 200,000 blocks ago (approved 199,000 ago), the
+ * invite cancelled 190,000 ago (approved 189,000 ago), then a JOIN_GROUP
+ * 180,000 ago (a join request). Core's answer for the cancellation leaves out
+ * its group and invitee (its raw bytes have them: cancelTargets). Returns the
+ * signatures.
+ */
+export function addUninvited(world) {
+  const admin = fakeAddress('admin-6');
+  const { address, name } = UNINVITED;
+  world.accounts.set(address, {
+    address,
+    name,
+    level: 0,
+    blocks: 0,
+    publicKey: pk(address),
+    reference: sig(`ref:${address}`),
+    balance: 0.5,
+  });
+  world.names.set(name, address);
+  const row = (type, h, extra) => ({
+    type,
+    timestamp: blockTime(h) - 20_000,
+    reference: sig(`r:uninvited:${type}`),
+    fee: '0.01000000',
+    signature: sig(`uninvited:${type}`),
+    blockHeight: h,
+    ...extra,
+  });
+  const decided = (h) => ({
+    txGroupId: GROUP,
+    approvalStatus: 'APPROVED',
+    approvalHeight: h + 1_000,
+    creatorAddress: admin,
+    adminPublicKey: pk(admin),
+  });
+  const invite = row('GROUP_INVITE', TIP - 200_000, {
+    ...decided(TIP - 200_000),
+    groupId: GROUP,
+    invitee: address,
+    timeToLive: 864_000,
+  });
+  const cancel = row('CANCEL_GROUP_INVITE', TIP - 190_000, decided(TIP - 190_000));
+  const join = row('JOIN_GROUP', TIP - 180_000, {
+    txGroupId: 0,
+    approvalStatus: 'NOT_REQUIRED',
+    creatorAddress: address,
+    joinerPublicKey: pk(address),
+    groupId: GROUP,
+  });
+  world.decided.push(invite, cancel, join);
+  world.cancelTargets.set(cancel.signature, { groupId: GROUP, invitee: address });
+  return { invite: invite.signature, cancel: cancel.signature, join: join.signature };
+}
+
 // ---- Minter Admin polls (encrypted to the Minter Admins) ---------------------
 
 /**

@@ -24,6 +24,7 @@ import {
   type VoteMade,
 } from '../../../../data/explorer/madeBy';
 import { peekQuery } from '../../../../data/query';
+import { useDecisionSubject } from '../../../../hooks/useDecisionSubject';
 import { useDisplayName } from '../../../../hooks/useDisplayName';
 import { useInView } from '../../../../hooks/useInView';
 import { useQuery } from '../../../../hooks/useQuery';
@@ -40,7 +41,6 @@ import {
   SteppedList,
   SubHeading,
 } from './parts';
-import { useDecisionSubject } from './useDecisionSubject';
 import { APP_NAME } from '../../../../constants/plus';
 
 /** Records of one kind about one person or item, newest first. */

@@ -6,7 +6,9 @@
  *
  * Each kind of event has a name of its own, in a fixed order (new minters
  * first). Invites include the nominations that expired or were rejected
- * (their rows say so); a kick that declined a join request is its own type,
+ * (their rows say so). Joined MINTER is everyone who became a member: an
+ * approved invite that added someone who had asked to join is there as well
+ * as under Invites. A kick that declined a join request is its own type,
  * as are removals and bans; making, removing, becoming a Minter Admin and
  * stepping down share one. Decision types are searched by type over the
  * period (data/historySearch.ts); all types, joins, join requests and leaves
@@ -114,11 +116,14 @@ export function historyFilterLabel(key: HistoryFilter): string {
   return HISTORY_TYPES.find((t) => t.key === key)?.label ?? key;
 }
 
+/** Whether an event shows under a filter: Joined MINTER takes every event that made someone a member. */
 export function matchesHistoryFilter(
-  e: Pick<TimelineEvent, 'kind' | 'decline' | 'joinRequest'>,
+  e: Pick<TimelineEvent, 'kind' | 'decline' | 'joinRequest' | 'becameMember'>,
   filter: HistoryFilter
 ): boolean {
-  return filter === 'all' || historyType(e) === filter;
+  return (
+    filter === 'all' || historyType(e) === filter || (filter === 'joined' && e.becameMember)
+  );
 }
 
 /**

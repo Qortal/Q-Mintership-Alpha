@@ -17,6 +17,7 @@ import {
   periodWords,
   searchTypesFor,
   windowsFor,
+  type HistoryFilter,
 } from './historyFilters';
 
 const CTX = { msPerBlock: 60_000, maximumBlockDelay: 10_080 };
@@ -81,6 +82,18 @@ describe('History: type filters', () => {
       ['Joined MINTER', 'joined'],
       ['Approved for MINTER', 'invite'],
     ]);
+  });
+
+  it('Joined MINTER is everyone who became a member: an invite that answered a join request too', () => {
+    const events = buildTimeline(
+      [join(who(1), 10), tx('GROUP_INVITE', 20, { invitee: who(1), approvalHeight: 30 })],
+      CTX
+    );
+    const titles = (filter: HistoryFilter) =>
+      events.filter((e) => matchesHistoryFilter(e, filter)).map((e) => e.title);
+    expect(titles('joined')).toEqual(['Approved and added to MINTER']);
+    expect(titles('invite')).toEqual(['Approved and added to MINTER']);
+    expect(titles('joinRequest')).toEqual(['Asked to join MINTER']);
   });
 
   it('a kick of a member is a removal, apart from bans', () => {

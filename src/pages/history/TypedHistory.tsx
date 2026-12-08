@@ -1,6 +1,7 @@
 /**
  * History → On chain, one type of decision: that type over the period, one
- * search by type (data/historySearch.ts), newest first, 20 at a time. The
+ * search by type (data/historySearch.ts; what came before group approval, a
+ * few weeks of blocks a search), newest first, 20 at a time. The
  * search starts a signing window before the period, so a proposal decided
  * inside it is there too, and the events are cut at the period's start by
  * when they were decided. Removals and declined

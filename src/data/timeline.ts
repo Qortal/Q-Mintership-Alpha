@@ -19,7 +19,9 @@
  * invitee before it in the window, from the person's own history
  * (withOwnHistoryMarks): the window rarely holds a kicked person's join
  * request, and may not hold the invite that let a joiner in or the join
- * request an invite answered.
+ * request an invite answered. A view that reaches back before group approval
+ * began reads every window from MINTER's start instead, and those rows tell
+ * nearly every story themselves (loadWholeHistory).
  */
 import {
   decisionKind,
@@ -41,7 +43,13 @@ import { formatDuration, plural } from '../utils/format';
 import { getBlockAtTime } from './chain';
 import { mapLimit } from './qdn';
 import { fetchQuery } from './query';
-import { getAddressHistory, getDecisionsInRange, getGroupTxsInRange, isMinterTx } from './txs';
+import {
+  getAddressHistory,
+  getApprovalStart,
+  getDecisionsInRange,
+  getGroupTxsInRange,
+  isMinterTx,
+} from './txs';
 import { APPROVAL_GATED_TYPES, type TxRow } from './types';
 
 export type TimelineOutcome = 'done' | 'pending' | 'expired' | 'rejected';
@@ -404,12 +412,64 @@ export interface HistoryWindow {
   truncated: boolean;
 }
 
+/** How long a window stays cached: the newest moves with the chain. */
+const windowTtl = (index: number) => (index === 0 ? 2 * 60_000 : 30 * 60_000);
+
 /**
  * MINTER's group transactions in window `index` (0 = the last 30 days before
- * `anchor`, 1 = the 30 days before that, …): decisions with txGroupId 694 and
- * MINTER joins and leaves, with kicks, joins and invites marked from the
- * person's own history (withOwnHistoryMarks; key
- * `timeline:<anchor height>:<index>`).
+ * `anchor`, 1 = the 30 days before that, …), as read (key
+ * `timelineraw:<anchor height>:<index>`): decisions with txGroupId 694 and
+ * MINTER joins and leaves. A window from before group approval began
+ * (getApprovalStart) reads its decisions by type over every group, as they
+ * carry txGroupId 0.
+ */
+function loadWindowRows(
+  anchor: HistoryAnchor,
+  index: number,
+  options: { force?: boolean }
+): Promise<HistoryWindow> {
+  return fetchQuery(
+    `timelineraw:${anchor.height}:${index}`,
+    async () => {
+      const endMs = anchor.timestamp - index * WINDOW_MS;
+      const startMs = endMs - WINDOW_MS;
+      const [startBlock, endBlock, approval] = await Promise.all([
+        getBlockAtTime(startMs),
+        index === 0 ? Promise.resolve({ height: anchor.height }) : getBlockAtTime(endMs),
+        getApprovalStart(anchor.height),
+      ]);
+      const startHeight = Math.max(1, startBlock.height + 1);
+      const endHeight = Math.min(anchor.height, endBlock.height);
+      if (endHeight < startHeight)
+        return { index, startHeight, endHeight, startMs, endMs, rows: [], truncated: false };
+      const early = !approval || startHeight < approval.height;
+      const [decisions, joins] = await Promise.all([
+        (early ? getGroupTxsInRange : getDecisionsInRange)(
+          APPROVAL_GATED_TYPES,
+          startHeight,
+          endHeight,
+          options
+        ),
+        getGroupTxsInRange(['JOIN_GROUP', 'LEAVE_GROUP'], startHeight, endHeight, options),
+      ]);
+      return {
+        index,
+        startHeight,
+        endHeight,
+        startMs,
+        endMs,
+        rows: [...decisions.rows, ...joins.rows],
+        truncated: decisions.truncated || joins.truncated,
+      };
+    },
+    { ttlMs: windowTtl(index), force: options.force }
+  );
+}
+
+/**
+ * MINTER's group transactions in window `index` (loadWindowRows), with
+ * kicks, joins and invites marked from the person's own history
+ * (withOwnHistoryMarks; key `timeline:<anchor height>:<index>`).
  */
 export function loadHistoryWindow(
   anchor: HistoryAnchor,
@@ -419,31 +479,10 @@ export function loadHistoryWindow(
   return fetchQuery(
     `timeline:${anchor.height}:${index}`,
     async () => {
-      const endMs = anchor.timestamp - index * WINDOW_MS;
-      const startMs = endMs - WINDOW_MS;
-      const [startBlock, endBlock] = await Promise.all([
-        getBlockAtTime(startMs),
-        index === 0 ? Promise.resolve({ height: anchor.height }) : getBlockAtTime(endMs),
-      ]);
-      const startHeight = Math.max(1, startBlock.height + 1);
-      const endHeight = Math.min(anchor.height, endBlock.height);
-      if (endHeight < startHeight)
-        return { index, startHeight, endHeight, startMs, endMs, rows: [], truncated: false };
-      const [decisions, joins] = await Promise.all([
-        getDecisionsInRange(APPROVAL_GATED_TYPES, startHeight, endHeight, options),
-        getGroupTxsInRange(['JOIN_GROUP', 'LEAVE_GROUP'], startHeight, endHeight, options),
-      ]);
-      return {
-        index,
-        startHeight,
-        endHeight,
-        startMs,
-        endMs,
-        rows: await withOwnHistoryMarks([...decisions.rows, ...joins.rows]),
-        truncated: decisions.truncated || joins.truncated,
-      };
+      const window = await loadWindowRows(anchor, index, options);
+      return { ...window, rows: await withOwnHistoryMarks(window.rows) };
     },
-    { ttlMs: index === 0 ? 2 * 60_000 : 30 * 60_000, force: options.force }
+    { ttlMs: windowTtl(index), force: options.force }
   );
 }
 
@@ -575,6 +614,30 @@ function unnamedCancels(rows: readonly TxRow[]): number[] {
 }
 
 /**
+ * Each MINTER JOIN_GROUP among `rows`, with the block its creator's latest
+ * applied invite before it in `rows` took effect in (null for none), and
+ * whether a cancelled invite that doesn't say whose it was (it may have been
+ * theirs) lies between the two.
+ */
+function joinsAndInvites(
+  rows: readonly TxRow[]
+): Array<{ tx: MinterJoin; invitedAt: number | null; cancelled: boolean }> {
+  const invitedAt = new Map<string, number[]>();
+  for (const i of appliedInvites(rows))
+    invitedAt.set(i.invitee, [...(invitedAt.get(i.invitee) ?? []), i.height]);
+  const cancels = unnamedCancels(rows);
+  return minterJoins(rows).map((tx) => {
+    const before = (invitedAt.get(tx.creatorAddress) ?? []).filter((h) => h < tx.blockHeight);
+    const latest = before.length ? Math.max(...before) : null;
+    return {
+      tx,
+      invitedAt: latest,
+      cancelled: latest !== null && cancels.some((h) => h >= latest && h < tx.blockHeight),
+    };
+  });
+}
+
+/**
  * The MINTER JOIN_GROUPs among `rows` the rows alone can't explain: those
  * with no applied invite for their creator before them in `rows` (the rows
  * would take each for a join request, whatever came before them), and those
@@ -582,16 +645,20 @@ function unnamedCancels(rows: readonly TxRow[]): number[] {
  * invite that doesn't say whose it was (it may have been theirs).
  */
 export function joinsToCheck(rows: readonly TxRow[]): TxRow[] {
-  const invitedAt = new Map<string, number[]>();
-  for (const i of appliedInvites(rows))
-    invitedAt.set(i.invitee, [...(invitedAt.get(i.invitee) ?? []), i.height]);
-  const cancels = unnamedCancels(rows);
-  return minterJoins(rows).filter((tx) => {
-    const before = (invitedAt.get(tx.creatorAddress) ?? []).filter((h) => h < tx.blockHeight);
-    if (!before.length) return true;
-    const latest = Math.max(...before);
-    return cancels.some((h) => h >= latest && h < tx.blockHeight);
-  });
+  return joinsAndInvites(rows)
+    .filter((j) => j.invitedAt === null || j.cancelled)
+    .map((j) => j.tx);
+}
+
+/**
+ * The MINTER JOIN_GROUPs among `rows` whose creator's latest applied invite
+ * before them in `rows` is followed, before the join, by a cancelled invite
+ * that doesn't say whose it was: rows from MINTER's start explain any other.
+ */
+export function joinsAfterUnnamedCancels(rows: readonly TxRow[]): TxRow[] {
+  return joinsAndInvites(rows)
+    .filter((j) => j.cancelled)
+    .map((j) => j.tx);
 }
 
 /**
@@ -724,6 +791,52 @@ export function loadHistoryWindows(
         3,
         (i) => loadHistoryWindow(anchor, i, { force: Boolean(options.force) && i === 0 })
       ),
+    { ttlMs: 2 * 60_000, force: options.force }
+  );
+}
+
+/** A proposal that didn't happen: it expired, or was rejected. */
+const didntHappen = (tx: TxRow) =>
+  tx.approvalStatus === 'EXPIRED' || tx.approvalStatus === 'REJECTED';
+
+/**
+ * All of MINTER's history, the `count` windows back to its start, for a view
+ * that reaches back before group approval began (key
+ * `timelines:<anchor height>:<count>:whole`), three windows at a time. Rows
+ * from MINTER's start tell each person's story in chain order, so only what
+ * they can't tell is marked from the person's own history: a kick that
+ * expired or was rejected (a proposal is read as the story stood when it was
+ * made) and a join after a cancelled invite that doesn't say whose it was.
+ */
+export function loadWholeHistory(
+  anchor: HistoryAnchor,
+  count: number,
+  options: { force?: boolean } = {}
+): Promise<HistoryWindow[]> {
+  return fetchQuery(
+    `timelines:${anchor.height}:${count}:whole`,
+    async () => {
+      const windows = await mapLimit(
+        Array.from({ length: Math.max(1, count) }, (_, i) => i),
+        3,
+        (i) => loadWindowRows(anchor, i, { force: Boolean(options.force) && i === 0 })
+      );
+      const rows = windows.flatMap((w) => w.rows);
+      const kicks = kicksIn(rows).filter(didntHappen);
+      const joins = joinsAfterUnnamedCancels(rows);
+      if (!kicks.length && !joins.length) return windows;
+      const joiner = (tx: TxRow) => tx.creatorAddress as string;
+      const stories = await ownStories([
+        ...kicks.map((tx) => tx.member as string),
+        ...joins.map(joiner),
+      ]);
+      const declines = kickMarks(kicks, stories);
+      const joined = wholeStoryMarks(joins, stories, joiner, isJoinIn);
+      return windows.map((w) => ({
+        ...w,
+        rows: withMarks(withMarks(w.rows, 'declinesJoinRequest', declines), 'makesMember', joined),
+      }));
+    },
     { ttlMs: 2 * 60_000, force: options.force }
   );
 }

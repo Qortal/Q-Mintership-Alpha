@@ -7,11 +7,13 @@ import { ADDR, NOW, PEOPLE, TIP } from '../../test/world';
 import { historySeenKey, readHistorySeen } from '../../data/historySeen';
 import {
   DECLINED,
+  EARLY,
   JOINERS,
   LATE,
   OLDER,
   UNINVITED,
   addDecline,
+  addEarlyEra,
   addJoins,
   addLateApproval,
   addOlderJoin,
@@ -424,6 +426,127 @@ describe('History page: filters', () => {
     expect(await screen.findByText(/^\d+ events? since \d+ \w+ \d{4}\.$/)).toBeInTheDocument();
     for (const item of within(list).getAllByRole('listitem'))
       expect(within(item).getByText(INVITE_TITLES)).toBeInTheDocument();
+  });
+});
+
+describe('History page: before group approval', () => {
+  /** The list item naming `name`. */
+  async function itemFor(list: HTMLElement, name: string): Promise<HTMLElement> {
+    return (await within(list).findByText(name)).closest('li') as HTMLElement;
+  }
+  /** Every event in the list: "Show all" or "Show 50 more" until none is hidden. */
+  async function wholeList(name: string): Promise<HTMLElement> {
+    const list = await screen.findByRole('group', { name }, { timeout: 6000 });
+    for (;;) {
+      const more = screen.queryByRole('button', { name: /^Show (all \d+|\d+ more)$/ });
+      if (!more) return list;
+      await userEvent.click(more);
+    }
+  }
+  /** Reads of one person's own history. */
+  const historyReads = (address: string) =>
+    fetchCallsFor(`/transactions/search?address=${address}`);
+
+  it('Scan all History has MINTER’s first months, walked from its start', async () => {
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history?type=joinRequest&period=all',
+      setup: (world) => {
+        addEarlyEra(world);
+        addUninvited(world);
+      },
+    });
+    const requests = await wholeList('MINTER events: Join requests, newest first');
+    for (const name of [EARLY.asked.name, EARLY.cancelled.name, UNINVITED.name])
+      expect(
+        within(await itemFor(requests, name)).getByText('Asked to join MINTER')
+      ).toBeInTheDocument();
+    expect(within(requests).queryByText(EARLY.joined.name)).toBeNull();
+    expect(within(requests).queryByText(EARLY.kicked.name)).toBeNull();
+
+    const filters = screen.getByRole('group', { name: 'Show one type of event' });
+    await userEvent.click(within(filters).getByRole('button', { name: 'Joined MINTER' }));
+    const joined = await wholeList('MINTER events: Joined MINTER, newest first');
+    expect(
+      within(await itemFor(joined, EARLY.joined.name)).getByText('Joined MINTER')
+    ).toBeInTheDocument();
+    expect(
+      within(await itemFor(joined, EARLY.kicked.name)).getByText('Joined MINTER')
+    ).toBeInTheDocument();
+    expect(
+      within(await itemFor(joined, EARLY.asked.name)).getByText('Approved and added to MINTER')
+    ).toBeInTheDocument();
+    expect(within(joined).queryByText(EARLY.cancelled.name)).toBeNull();
+
+    await userEvent.click(within(filters).getByRole('button', { name: 'All' }));
+    const all = await wholeList('MINTER events, newest first');
+    const titles = (name: string) =>
+      within(all)
+        .getAllByText(name)
+        .map((n) => (n.closest('li') as HTMLElement).querySelector('p')?.textContent);
+    expect(titles(EARLY.invited.name)).toEqual(['Invited to MINTER']);
+    expect(titles(EARLY.joined.name)).toEqual([
+      'Made a Minter Admin',
+      'Joined MINTER',
+      'Invited to MINTER',
+    ]);
+    expect(titles(EARLY.kicked.name)).toEqual([
+      'Removed from MINTER',
+      'Joined MINTER',
+      'Invited to MINTER',
+    ]);
+    expect(titles(EARLY.cancelled.name)).toEqual([
+      'Asked to join MINTER',
+      'Approved invite cancelled',
+      'Invited to MINTER',
+    ]);
+    // Rows from MINTER's start explain everyone's story but Una's: her invite's
+    // cancellation doesn't say whose it was, so her own history is read, once.
+    for (const { address } of Object.values(EARLY)) expect(historyReads(address)).toHaveLength(0);
+    expect(historyReads(UNINVITED.address)).toHaveLength(1);
+  });
+
+  it('a search by type reaches MINTER’s first months too', async () => {
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history?type=removal&period=all',
+      setup: (world) => void addEarlyEra(world),
+    });
+    const removals = await wholeList('MINTER events: Removals, newest first');
+    expect(
+      within(await itemFor(removals, EARLY.kicked.name)).getByText('Removed from MINTER')
+    ).toBeInTheDocument();
+    const filters = screen.getByRole('group', { name: 'Show one type of event' });
+    await userEvent.click(within(filters).getByRole('button', { name: 'Minter Admin changes' }));
+    const admins = await wholeList('MINTER events: Minter Admin changes, newest first');
+    expect(
+      within(await itemFor(admins, EARLY.joined.name)).getByText('Made a Minter Admin')
+    ).toBeInTheDocument();
+    await userEvent.click(within(filters).getByRole('button', { name: 'Cancelled invites' }));
+    const cancelled = await wholeList('MINTER events: Cancelled invites, newest first');
+    // Its bytes say whose invite it cancelled, and in which group: another group's isn't listed.
+    expect(
+      within(await itemFor(cancelled, EARLY.cancelled.name)).getByText('Approved invite cancelled')
+    ).toBeInTheDocument();
+    expect(within(cancelled).queryByText(EARLY.invited.name)).toBeNull();
+  });
+
+  it('from a date before group approval, walks from MINTER’s start too', async () => {
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history?from=2024-11-15',
+      setup: (world) => void addEarlyEra(world),
+    });
+    const list = await wholeList('MINTER events, newest first');
+    expect(
+      within(await itemFor(list, EARLY.kicked.name)).getByText('Removed from MINTER')
+    ).toBeInTheDocument();
+    expect(
+      within(await itemFor(list, EARLY.joined.name)).getByText('Made a Minter Admin')
+    ).toBeInTheDocument();
+    // Before the date: not listed.
+    expect(within(list).queryByText(EARLY.invited.name)).toBeNull();
+    for (const { address } of Object.values(EARLY)) expect(historyReads(address)).toHaveLength(0);
   });
 });
 

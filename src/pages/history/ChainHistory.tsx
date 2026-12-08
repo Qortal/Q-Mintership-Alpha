@@ -9,8 +9,11 @@
  * (block windows found with /blocks/timestamp, then bounded searches), as
  * many as the period covers and never before MINTER's creation. Windows
  * already read stay cached, so a longer period fetches only the new ones. A
- * type of decision (invites, removals, bans, …) is one search by type over
- * the period instead (TypedHistory.tsx).
+ * period that reaches back before group approval began (decisions then carry
+ * txGroupId 0) reads every window from MINTER's start, and those rows tell
+ * each story themselves (data/timeline.ts loadWholeHistory). A type of
+ * decision (invites, removals, bans, …) is one search by type over the
+ * period instead (TypedHistory.tsx).
  *
  * An approved admin change says what it did to the target, worked back from
  * today's admin count (rules/targetShift.ts), where every later admin change
@@ -37,6 +40,7 @@ import { FALLBACK_MS_PER_BLOCK } from '../../data/constants';
 import {
   buildTimeline,
   loadHistoryWindows,
+  loadWholeHistory,
   withTargetSteps,
   type HistoryAnchor,
   type HistoryWindow,
@@ -51,6 +55,7 @@ import {
   useNominations,
 } from '../../hooks/useData';
 import { inviteProposers } from '../../data/nominations';
+import { getApprovalStart } from '../../data/txs';
 import { waitingWindowBlocks } from '../../rules/timing';
 import { lapsedRounds, type InviteSpan } from '../../rules/nomination';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
@@ -161,16 +166,33 @@ export function ChainHistory() {
   // in the period is there too (as TypedHistory searches), from MINTER's creation at the
   // earliest; a search by type reads the newest one only (its target changes, and what is seen).
   const [limit, setLimit] = useState(FIRST_EVENTS);
+  const windowsFrom = Math.max(startMs - maximumBlockDelay * msPerBlock, created ?? 0);
+  // All of it, or from a date before group approval began: every window from MINTER's start.
+  const longView = !search && filter !== 'polls' && period.kind !== 'days';
+  const approval = useQuery(
+    longView && period.kind === 'from' && anchor ? 'approvalstart:694' : null,
+    () => getApprovalStart((anchor as HistoryAnchor).height)
+  );
+  const whole =
+    longView &&
+    created !== undefined &&
+    (period.kind === 'all' ||
+      (approval.data !== undefined &&
+        (approval.data === null || windowsFrom < approval.data.timestamp)));
+  const settled =
+    !longView ||
+    ((created !== undefined || group.isError) &&
+      (period.kind === 'all' || approval.data !== undefined || approval.isError));
   const windowCount =
     search || filter === 'polls' || !anchor
       ? 1
-      : windowsFor(
-          Math.max(startMs - maximumBlockDelay * msPerBlock, created ?? 0),
-          anchor.timestamp
-        );
+      : windowsFor(whole ? (created as number) : windowsFrom, anchor.timestamp);
   const query = useQuery<HistoryWindow[]>(
-    anchor ? `timelines:${anchor.height}:${windowCount}` : null,
-    (force) => loadHistoryWindows(anchor as HistoryAnchor, windowCount, { force })
+    anchor && settled ? `timelines:${anchor.height}:${windowCount}${whole ? ':whole' : ''}` : null,
+    (force) =>
+      (whole ? loadWholeHistory : loadHistoryWindows)(anchor as HistoryAnchor, windowCount, {
+        force,
+      })
   );
   // What the list reaches isn't new any more: the History tab's count drops it.
   // What a Minter Admin had seen before this visit (read before it is marked seen below):

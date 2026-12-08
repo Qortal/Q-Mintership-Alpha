@@ -8,13 +8,16 @@
  *   read by block range and joined to the pending list on `pendingSignature`.
  * - Block ranges only work with confirmationStatus=CONFIRMED.
  * - Every search is paged at 100 and bounded.
+ * - MINTER's decisions from before group approval began carry txGroupId 0
+ *   (NOT_REQUIRED): only a search by type over every group finds them
+ *   (getApprovalStart says where they end).
  */
 import { cancelInviteTarget, type CancelInviteTarget } from '../qortal/groupTxBytes';
 import { MINTER_GROUP_ID } from './constants';
 import { getJson, getPaged, getText, query, seg, type PagedResult } from './core';
 import { mapLimit } from './qdn';
 import { fetchQuery, removeQuery } from './query';
-import type { GroupTxType, TxRow } from './types';
+import { APPROVAL_GATED_TYPES, type GroupTxType, type TxRow } from './types';
 
 const G = MINTER_GROUP_ID;
 
@@ -344,5 +347,41 @@ export function getGroupTxsInRange(
       return { ...result, rows: (await withUnplacedCancelTargets(result.rows)).filter(isMinterTx) };
     },
     { ttlMs: options.ttlMs ?? 5 * 60_000, force: options.force, slot: options.slot }
+  );
+}
+
+/** Where MINTER's group approval began: the block and time of its first decision with txGroupId 694. */
+export interface ApprovalStart {
+  height: number;
+  timestamp: number;
+}
+
+/**
+ * Where MINTER's group approval began: its first decision with txGroupId
+ * 694, from one search up to `tipHeight`, oldest first (null while there is
+ * none). Kept for the session.
+ */
+export function getApprovalStart(tipHeight: number): Promise<ApprovalStart | null> {
+  return fetchQuery(
+    'approvalstart:694',
+    async () => {
+      const rows = await getJson<TxRow[]>(
+        `/transactions/search?${query({
+          txGroupId: G,
+          txType: APPROVAL_GATED_TYPES,
+          confirmationStatus: 'CONFIRMED',
+          startBlock: 1,
+          blockLimit: Math.max(1, Math.floor(tipHeight)),
+          limit: 1,
+          offset: 0,
+          reverse: false,
+        })}`
+      );
+      const first = Array.isArray(rows) ? rows[0] : undefined;
+      return first && typeof first.blockHeight === 'number'
+        ? { height: first.blockHeight, timestamp: first.timestamp }
+        : null;
+    },
+    { ttlMs: Number.POSITIVE_INFINITY }
   );
 }

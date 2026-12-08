@@ -5,8 +5,9 @@
  * page (/decisions/<signature>): open ones to sign or follow, decided ones
  * to see how they ended and whose answers counted. Joins and leaves need no
  * decision, so they have no link. Core's answer leaves the invitee out of a
- * cancelled invite: a row on screen reads it from the transaction's bytes
- * (hooks/useDecisionSubject.ts).
+ * cancelled invite: its row reads it from the transaction's bytes once it
+ * comes near the screen (hooks/useDecisionSubject.ts), so a long list or an
+ * opened line of many reads only what is seen.
  *
  * With `groupAlike` (the Explorer's Mintership tab), events of one kind
  * that ended the same way the same day are one line ("Made a Minter Admin ·
@@ -43,6 +44,7 @@ import { alikeEvents } from './alikeEvents';
 import { ToneChip } from '../../../components/common/Section';
 import { useDecisionSubject } from '../../../hooks/useDecisionSubject';
 import { useDisplayName } from '../../../hooks/useDisplayName';
+import { useInView } from '../../../hooks/useInView';
 import { adminPollPath, decisionPath, nominationPath } from '../../../routes/paths';
 import { formatCount, formatDate, formatRelative } from '../../../utils/format';
 
@@ -172,7 +174,10 @@ function TimelineItem({
   /** Who proposed it when not its creator: an invite's nominator (TimelineListProps). */
   proposerOf?: (event: TimelineEvent) => string | null;
 }) {
-  const subject = useDecisionSubject(event);
+  // A cancelled invite's invitee, from its bytes once the row comes near the screen.
+  const [node, setNode] = useState<HTMLLIElement | null>(null);
+  const near = useInView(event.kind === 'cancelInvite' && !event.subject ? node : null);
+  const subject = useDecisionSubject(event, near);
   const by = proposerOf?.(event) ?? event.creator;
   const proposer =
     showProposer && by && event.kind !== 'join' && event.kind !== 'leave' ? by : null;
@@ -180,6 +185,7 @@ function TimelineItem({
   return (
     <Box
       component="li"
+      ref={setNode}
       data-new={fresh ? '' : undefined}
       sx={(theme) => ({
         display: 'flex',

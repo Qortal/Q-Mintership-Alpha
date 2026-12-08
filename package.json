@@ -1,0 +1,52 @@
+{
+  "name": "q-mintership",
+  "private": true,
+  "version": "4.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:testnet": "vite --config vite.testnet.config.ts",
+    "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:decode": "QMP_DECODE_NODE=${QMP_DECODE_NODE:-http://127.0.0.1:12391} vitest run src/qortal/approvalBytes.node.test.ts",
+    "test:live": "QMP_LIVE_NODE=${QMP_LIVE_NODE:-http://127.0.0.1:12391} vitest run src/data/live.node.test.ts",
+    "test:testnet": "node testnet/run.mjs"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.4.0",
+    "@mui/material": "^9.4.0",
+    "jotai": "^2.12.3",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-router-dom": "^7.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.7",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "axe-core": "^4.14.0",
+    "ed2curve": "^0.3.0",
+    "eslint": "^9.21.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^15.15.0",
+    "jsdom": "^30.1.1",
+    "playwright-core": "^1.64.0",
+    "prettier": "^3.5.3",
+    "tweetnacl": "^1.0.3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.71.0",
+    "vite": "^8.3.1",
+    "vitest": "^5.0.2"
+  }
+}

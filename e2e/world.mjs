@@ -1851,6 +1851,90 @@ export function addDecline(world) {
     declined: { address: who, join: join.signature, kick: kick.signature },
   };
 }
+
+// ---- joins (who became a member, and how) ------------------------------------
+
+/** The people addJoins() adds: each joined MINTER in History's first 30 days. */
+export const JOINERS = {
+  /** Asked to join; an invite approved later added them at once. */
+  asked: { address: fakeAddress('joiner-asked'), name: 'Asa Asked' },
+  /** Joined 8 blocks after their invite was approved, with a JOIN_GROUP signed before that. */
+  quick: { address: fakeAddress('joiner-quick'), name: 'Quinn Quick' },
+  /** Their invite was approved before History's first 30 days; they joined inside them. */
+  window: { address: fakeAddress('joiner-window'), name: 'Wes Window' },
+};
+
+/**
+ * Add three joins to the world, each with its approved invite:
+ *
+ * - Asa Asked sent a JOIN_GROUP 12,000 blocks ago, before any invite: a
+ *   join request. An invite approved 11,000 blocks ago added Asa at once.
+ * - Quinn Quick's invite was approved 8,000 blocks ago, and Quinn's
+ *   JOIN_GROUP came 8 blocks later. It was signed 15 minutes before that
+ *   block, so by the times alone it comes before the approval.
+ * - Wes Window's invite was approved 39,500 blocks ago (about 33 days), and
+ *   Wes joined 33,000 blocks ago (about 28 days).
+ *
+ * Returns the JOIN_GROUP and invite signatures, by person.
+ */
+export function addJoins(world) {
+  const admin = fakeAddress('admin-6');
+  const out = {};
+  const add = (key, { join, invite, approved, joinSignedEarly = 0 }) => {
+    const { address, name } = JOINERS[key];
+    world.accounts.set(address, {
+      address,
+      name,
+      level: 0,
+      blocks: 0,
+      publicKey: pk(address),
+      reference: sig(`ref:${address}`),
+      balance: 0.5,
+    });
+    world.names.set(name, address);
+    const inviteTx = {
+      type: 'GROUP_INVITE',
+      timestamp: blockTime(invite) - 20_000,
+      reference: sig(`r:joins:invite:${key}`),
+      fee: '0.01000000',
+      signature: sig(`joins:invite:${key}`),
+      txGroupId: GROUP,
+      blockHeight: invite,
+      approvalStatus: 'APPROVED',
+      approvalHeight: approved,
+      creatorAddress: admin,
+      adminPublicKey: pk(admin),
+      groupId: GROUP,
+      invitee: address,
+      timeToLive: 864_000,
+    };
+    const joinTx = {
+      type: 'JOIN_GROUP',
+      timestamp: blockTime(join) - 20_000 - joinSignedEarly,
+      reference: sig(`r:joins:join:${key}`),
+      fee: '0.01000000',
+      signature: sig(`joins:join:${key}`),
+      txGroupId: 0,
+      blockHeight: join,
+      approvalStatus: 'NOT_REQUIRED',
+      creatorAddress: address,
+      joinerPublicKey: pk(address),
+      groupId: GROUP,
+    };
+    world.decided.push(inviteTx, joinTx);
+    out[key] = { address, join: joinTx.signature, invite: inviteTx.signature };
+  };
+  add('asked', { join: TIP - 12_000, invite: TIP - 11_500, approved: TIP - 11_000 });
+  add('quick', {
+    invite: TIP - 9_000,
+    approved: TIP - 8_000,
+    join: TIP - 7_992,
+    joinSignedEarly: 15 * 60_000,
+  });
+  add('window', { invite: TIP - 40_000, approved: TIP - 39_500, join: TIP - 33_000 });
+  return out;
+}
+
 // ---- Minter Admin polls (encrypted to the Minter Admins) ---------------------
 
 /**

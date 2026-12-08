@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fetchCallsFor } from '../test/setup';
 import { ADDR, MS_PER_BLOCK, NOW, TIP, installWorld } from '../test/world';
-import { DECLINED, addDecline } from '../../e2e/world.mjs';
+import { DECLINED, JOINERS, addDecline, addJoins } from '../../e2e/world.mjs';
 import { getAddressHistory } from './txs';
 import {
   banLength,
@@ -91,6 +91,27 @@ describe('timeline wording', () => {
       ['Asked to join MINTER', false],
       ['Approved and added to MINTER', true],
     ]);
+  });
+
+  it('trusts a join marked from the person’s own history over the rows in hand', () => {
+    const joined = {
+      ...tx('JOIN_GROUP', 60, { creatorAddress: A, txGroupId: 0, approvalStatus: 'NOT_REQUIRED' }),
+      makesMember: true,
+    };
+    const asked = tx('JOIN_GROUP', 60, {
+      creatorAddress: B,
+      txGroupId: 0,
+      approvalStatus: 'NOT_REQUIRED',
+    });
+    const about = (who: string) =>
+      buildTimeline([joined, asked], CTX).find((e) => e.subject === who);
+    expect(about(A)).toMatchObject({
+      title: 'Joined MINTER',
+      becameMember: true,
+      joinRequest: false,
+      tone: 'good',
+    });
+    expect(about(B)).toMatchObject({ title: 'Asked to join MINTER', joinRequest: true });
   });
 
   it('words admin changes people proposed about themselves', () => {
@@ -410,6 +431,34 @@ describe('withTargetSteps: what an approved admin change did to the target', () 
   it('leaves the events alone without steps', () => {
     const events = buildTimeline(rows, CTX);
     expect(withTargetSteps(events, [])).toBe(events);
+  });
+});
+
+describe('History: who joined', () => {
+  it('reads the own history of a joiner the window can’t explain: a join whose invite came before the window joins', async () => {
+    const { world } = installWorld('learner');
+    addJoins(world);
+    const anchor = { height: TIP, timestamp: NOW };
+    const first = await loadHistoryWindow(anchor, 0);
+    // Wes's invite was approved before the window.
+    expect(
+      first.rows.some((r) => r.type === 'GROUP_INVITE' && r.invitee === JOINERS.window.address)
+    ).toBe(false);
+    const events = buildTimeline(first.rows, {
+      msPerBlock: MS_PER_BLOCK,
+      maximumBlockDelay: 10_080,
+    });
+    const titles = (who: string) => events.filter((e) => e.subject === who).map((e) => e.title);
+    expect(titles(JOINERS.window.address)).toEqual(['Joined MINTER']);
+    expect(titles(JOINERS.asked.address)).toEqual([
+      'Approved and added to MINTER',
+      'Asked to join MINTER',
+    ]);
+    expect(titles(JOINERS.quick.address)).toEqual(['Approved for MINTER', 'Joined MINTER']);
+    // One history read for each join the window takes for a join request; none for Quinn's.
+    expect(fetchCallsFor(`/transactions/search?address=${JOINERS.window.address}`)).toHaveLength(1);
+    expect(fetchCallsFor(`/transactions/search?address=${JOINERS.asked.address}`)).toHaveLength(1);
+    expect(fetchCallsFor(`/transactions/search?address=${JOINERS.quick.address}`)).toHaveLength(0);
   });
 });
 

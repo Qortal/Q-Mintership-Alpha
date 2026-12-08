@@ -5,7 +5,7 @@ import { renderPage } from '../../test/render';
 import { fetchCallsFor, mockQortalRequest, qortalCalls, qortalCallsFor } from '../../test/setup';
 import { ADDR, NOW, PEOPLE, TIP } from '../../test/world';
 import { historySeenKey, readHistorySeen } from '../../data/historySeen';
-import { DECLINED, addDecline, answerDecrypt } from '../../../e2e/world.mjs';
+import { DECLINED, JOINERS, addDecline, addJoins, answerDecrypt } from '../../../e2e/world.mjs';
 import { withAdminPolls } from '../../test/adminPolls';
 import { expectNoAxeViolations } from '../../test/axe';
 import HistoryPage from './HistoryPage';
@@ -237,6 +237,35 @@ describe('History page: filters', () => {
     expect(await within(declined).findByText(DECLINED.name)).toBeInTheDocument();
     expect(within(declined).getAllByText('Join request declined').length).toBeGreaterThanOrEqual(1);
     expect(within(declined).queryByText(PEOPLE.kicked.name as string)).toBeNull();
+  });
+
+  it('Joined MINTER lists everyone who joined in the period, whichever came first', async () => {
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history?type=joined',
+      setup: (world) => void addJoins(world),
+    });
+    const list = await screen.findByRole('group', {
+      name: 'MINTER events: Joined MINTER, newest first',
+    });
+    const all = screen.queryByRole('button', { name: /^Show all \d+$/ });
+    if (all) await userEvent.click(all);
+    const itemOf = async (name: string) =>
+      (await within(list).findByText(name)).closest('li') as HTMLElement;
+    // Asa asked first: the approval added Asa.
+    expect(
+      within(await itemOf(JOINERS.asked.name)).getByText('Approved and added to MINTER')
+    ).toBeInTheDocument();
+    expect(within(await itemOf(JOINERS.quick.name)).getByText('Joined MINTER')).toBeInTheDocument();
+    expect(within(await itemOf(JOINERS.window.name)).getByText('Joined MINTER')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Join requests' }));
+    const requests = await screen.findByRole('group', {
+      name: 'MINTER events: Join requests, newest first',
+    });
+    expect(await within(requests).findByText(JOINERS.asked.name)).toBeInTheDocument();
+    expect(within(requests).queryByText(JOINERS.quick.name)).toBeNull();
+    expect(within(requests).queryByText(JOINERS.window.name)).toBeNull();
   });
 
   it('opens on the type and period a link names, as Back from a decision does', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeAddress } from '../../e2e/world.mjs';
 import type { TxRow } from '../data/types';
-import { DECLINE_TITLE, isDeclineIn, joinRequestStory, markDeclines } from './decline';
+import { DECLINE_TITLE, isDeclineIn, isJoinIn, joinRequestStory, markDeclines } from './decline';
 import { decisionTitle } from './decision';
 
 const me = fakeAddress('decline-me');
@@ -91,6 +91,35 @@ describe('which kicks decline a join request', () => {
     const k = kick(200, 300);
     const other = { ...join(100), creatorAddress: fakeAddress('someone-else') };
     expect(isDeclineIn(joinRequestStory(me, [other, k]), k)).toBe(false);
+  });
+});
+
+describe('which joins made a member', () => {
+  it('a join with an approved invite waiting makes a member; one without only asks', () => {
+    const asked = join(100);
+    const joined = join(400);
+    // Asked, approved (a member at once), left, invited again, joined.
+    const story = joinRequestStory(me, [
+      joined,
+      invite(300, 350),
+      leave(250),
+      invite(150, 200),
+      asked,
+    ]);
+    expect(isJoinIn(story, joined)).toBe(true);
+    expect(isJoinIn(story, asked)).toBe(false);
+    // A join the history read doesn't hold: it can't say.
+    expect(isJoinIn(story, join(999))).toBeUndefined();
+  });
+
+  it('a join in the block that applies the approval only asks: the approval adds them after it', () => {
+    const j = join(300);
+    expect(isJoinIn(joinRequestStory(me, [invite(100, 300), j]), j)).toBe(false);
+  });
+
+  it('ignores other people’s joins', () => {
+    const other = { ...join(300), creatorAddress: fakeAddress('someone-else') };
+    expect(isJoinIn(joinRequestStory(me, [invite(100, 200), other]), other)).toBeUndefined();
   });
 });
 

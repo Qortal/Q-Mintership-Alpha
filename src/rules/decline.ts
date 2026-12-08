@@ -5,7 +5,9 @@
  * new one later. It
  * is the same GROUP_KICK as a removal, so which one it is comes from the
  * person's join request: the join requests list while it waits, their
- * MINTER history once decided. Pure; the loaders feed it.
+ * MINTER history once decided. The same walk of their history tells each of
+ * their JOIN_GROUPs that made them a member from one that only asked to join.
+ * Pure; the loaders feed it.
  */
 import type { TxRow } from '../data/types';
 
@@ -32,6 +34,10 @@ export interface JoinRequestStory {
   declined: Set<string>;
   /** Kicks (any outcome) proposed while the account had asked to join and wasn't a member. */
   proposedAsDecline: Set<string>;
+  /** The account's JOIN_GROUPs that made it a member: an approved invite was waiting. */
+  joined: Set<string>;
+  /** The account's JOIN_GROUPs that only asked to join. */
+  asked: Set<string>;
 }
 
 const APPLIED = new Set(['APPROVED', 'NOT_REQUIRED']);
@@ -76,7 +82,12 @@ export function joinRequestStory(address: string, history: readonly TxRow[]): Jo
   }
   steps.sort((a, b) => a.height - b.height || a.phase - b.phase || a.tx.timestamp - b.tx.timestamp);
 
-  const story: JoinRequestStory = { declined: new Set(), proposedAsDecline: new Set() };
+  const story: JoinRequestStory = {
+    declined: new Set(),
+    proposedAsDecline: new Set(),
+    joined: new Set(),
+    asked: new Set(),
+  };
   let member = false;
   let invite = false;
   let request = false;
@@ -87,8 +98,13 @@ export function joinRequestStory(address: string, history: readonly TxRow[]): Jo
     }
     switch (tx.type) {
       case 'JOIN_GROUP':
-        if (invite) [member, invite, request] = [true, false, false];
-        else if (!member) request = true;
+        if (invite) {
+          [member, invite, request] = [true, false, false];
+          story.joined.add(tx.signature);
+        } else if (!member) {
+          request = true;
+          story.asked.add(tx.signature);
+        }
         break;
       case 'LEAVE_GROUP':
         [member, invite] = [false, false];
@@ -126,6 +142,18 @@ export function isDeclineIn(
   return APPLIED.has(String(tx.approvalStatus))
     ? story.declined.has(tx.signature)
     : story.proposedAsDecline.has(tx.signature);
+}
+
+/**
+ * Whether the account's JOIN_GROUP made it a member (true) or only asked to
+ * join (false); undefined when the history walked doesn't hold it.
+ */
+export function isJoinIn(
+  story: JoinRequestStory,
+  tx: Pick<TxRow, 'signature'>
+): boolean | undefined {
+  if (story.joined.has(tx.signature)) return true;
+  return story.asked.has(tx.signature) ? false : undefined;
 }
 
 /** A group change about `address` (a cancelled invite in their own history that they didn't make is about them). */

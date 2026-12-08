@@ -91,6 +91,11 @@ export function addDecline(world: World): {
   waiting: { signature: string; subject: string };
   declined: { address: string; join: string; kick: string };
 };
+type JoinerKey = 'asked' | 'quick' | 'window';
+export const JOINERS: Record<JoinerKey, { address: string; name: string }>;
+export function addJoins(
+  world: World
+): Record<JoinerKey, { address: string; join: string; invite: string }>;
 // Minter Admin polls: DOCUMENT_PRIVATE records encrypted to the Minter Admins.
 export function mockEncrypt(publicKeys: string[], data64: string): string;
 export function mockDecrypt(encryptedData: string, publicKey: string): string;

@@ -5,7 +5,15 @@ import { renderPage } from '../../test/render';
 import { fetchCallsFor, mockQortalRequest, qortalCalls, qortalCallsFor } from '../../test/setup';
 import { ADDR, NOW, PEOPLE, TIP } from '../../test/world';
 import { historySeenKey, readHistorySeen } from '../../data/historySeen';
-import { DECLINED, JOINERS, addDecline, addJoins, answerDecrypt } from '../../../e2e/world.mjs';
+import {
+  DECLINED,
+  JOINERS,
+  LATE,
+  addDecline,
+  addJoins,
+  addLateApproval,
+  answerDecrypt,
+} from '../../../e2e/world.mjs';
 import { withAdminPolls } from '../../test/adminPolls';
 import { expectNoAxeViolations } from '../../test/axe';
 import HistoryPage from './HistoryPage';
@@ -257,7 +265,9 @@ describe('History page: filters', () => {
       within(await itemOf(JOINERS.asked.name)).getByText('Approved and added to MINTER')
     ).toBeInTheDocument();
     expect(within(await itemOf(JOINERS.quick.name)).getByText('Joined MINTER')).toBeInTheDocument();
-    expect(within(await itemOf(JOINERS.window.name)).getByText('Joined MINTER')).toBeInTheDocument();
+    expect(
+      within(await itemOf(JOINERS.window.name)).getByText('Joined MINTER')
+    ).toBeInTheDocument();
     // Bea asked to join before the period: the approval inside it added Bea.
     expect(
       within(await itemOf(JOINERS.before.name)).getByText('Approved and added to MINTER')
@@ -271,6 +281,19 @@ describe('History page: filters', () => {
     expect(within(requests).queryByText(JOINERS.quick.name)).toBeNull();
     expect(within(requests).queryByText(JOINERS.window.name)).toBeNull();
     expect(within(requests).queryByText(JOINERS.before.name)).toBeNull();
+  });
+
+  it('lists a decision proposed before the period and approved inside it', async () => {
+    await renderPage(<HistoryPage />, {
+      persona: 'learner',
+      path: '/history',
+      setup: (world) => void addLateApproval(world),
+    });
+    const list = await screen.findByRole('group', { name: 'MINTER events, newest first' });
+    const all = screen.queryByRole('button', { name: /^Show all \d+$/ });
+    if (all) await userEvent.click(all);
+    const item = (await within(list).findByText(LATE.name)).closest('li') as HTMLElement;
+    expect(within(item).getByText('Approved for MINTER')).toBeInTheDocument();
   });
 
   it('opens on the type and period a link names, as Back from a decision does', async () => {

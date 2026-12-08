@@ -96,6 +96,8 @@ export const JOINERS: Record<JoinerKey, { address: string; name: string }>;
 export function addJoins(
   world: World
 ): Record<JoinerKey, { address: string; join: string; invite: string }>;
+export const LATE: { address: string; name: string };
+export function addLateApproval(world: World): string;
 // Minter Admin polls: DOCUMENT_PRIVATE records encrypted to the Minter Admins.
 export function mockEncrypt(publicKeys: string[], data64: string): string;
 export function mockDecrypt(encryptedData: string, publicKey: string): string;

@@ -1940,6 +1940,49 @@ export function addJoins(world) {
   return out;
 }
 
+// ---- a decision proposed before History's first 30 days, approved inside them --
+
+/** The person addLateApproval() adds. */
+export const LATE = { address: fakeAddress('late-approval'), name: 'Lee Late' };
+
+/**
+ * Add Lee Late's invite: proposed 38,000 blocks ago (about 32 days) and
+ * approved 34,000 blocks ago (about 29 days), so it took effect in History's
+ * first 30 days. Returns its signature.
+ */
+export function addLateApproval(world) {
+  const admin = fakeAddress('admin-6');
+  const { address, name } = LATE;
+  world.accounts.set(address, {
+    address,
+    name,
+    level: 0,
+    blocks: 0,
+    publicKey: pk(address),
+    reference: sig(`ref:${address}`),
+    balance: 0.5,
+  });
+  world.names.set(name, address);
+  const invite = {
+    type: 'GROUP_INVITE',
+    timestamp: blockTime(TIP - 38_000) - 20_000,
+    reference: sig('r:late:invite'),
+    fee: '0.01000000',
+    signature: sig('late:invite'),
+    txGroupId: GROUP,
+    blockHeight: TIP - 38_000,
+    approvalStatus: 'APPROVED',
+    approvalHeight: TIP - 34_000,
+    creatorAddress: admin,
+    adminPublicKey: pk(admin),
+    groupId: GROUP,
+    invitee: address,
+    timeToLive: 864_000,
+  };
+  world.decided.push(invite);
+  return invite.signature;
+}
+
 // ---- Minter Admin polls (encrypted to the Minter Admins) ---------------------
 
 /**

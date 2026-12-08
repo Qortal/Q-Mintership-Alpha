@@ -155,13 +155,19 @@ export function ChainHistory() {
     if (longer) setPeriod(longer);
   };
 
-  // The windows the period covers, from MINTER's creation at the earliest; a search by
-  // type reads the newest one only (its target changes, and what is seen).
+  const msPerBlock = chain.data?.msPerBlock ?? FALLBACK_MS_PER_BLOCK;
+  const maximumBlockDelay = group.data?.maximumBlockDelay ?? 10_080;
+  // The windows the period covers and a signing window before it, so a proposal decided
+  // in the period is there too (as TypedHistory searches), from MINTER's creation at the
+  // earliest; a search by type reads the newest one only (its target changes, and what is seen).
   const [limit, setLimit] = useState(FIRST_EVENTS);
   const windowCount =
     search || filter === 'polls' || !anchor
       ? 1
-      : windowsFor(Math.max(startMs, created ?? 0), anchor.timestamp);
+      : windowsFor(
+          Math.max(startMs - maximumBlockDelay * msPerBlock, created ?? 0),
+          anchor.timestamp
+        );
   const query = useQuery<HistoryWindow[]>(
     anchor ? `timelines:${anchor.height}:${windowCount}` : null,
     (force) => loadHistoryWindows(anchor as HistoryAnchor, windowCount, { force })
@@ -191,8 +197,6 @@ export function ChainHistory() {
   }, [query.data]);
   const windows = query.data ?? previous;
 
-  const msPerBlock = chain.data?.msPerBlock ?? FALLBACK_MS_PER_BLOCK;
-  const maximumBlockDelay = group.data?.maximumBlockDelay ?? 10_080;
   // An invite that answered a nomination says its nominator proposed it (the read Home makes too).
   const nominations = useNominations();
   const proposerOf = useMemo(

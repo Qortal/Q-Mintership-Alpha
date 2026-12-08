@@ -2104,6 +2104,113 @@ export function addUninvited(world) {
   return { invite: invite.signature, cancel: cancel.signature, join: join.signature };
 }
 
+// ---- MINTER's first months, before group approval ----------------------------
+
+/** The people addEarlyEra() adds. */
+export const EARLY = {
+  /** Invited before group approval; never joined. */
+  invited: { address: fakeAddress('early-invited'), name: 'Ivy Invited' },
+  /** Invited before group approval, joined, then made a Minter Admin. */
+  joined: { address: fakeAddress('early-joined'), name: 'Jo Joined' },
+  /** Asked to join; an invite before group approval added them at once. */
+  asked: { address: fakeAddress('early-asked'), name: 'Ash Asked' },
+  /** Invited and joined before group approval, then removed. */
+  kicked: { address: fakeAddress('early-kicked'), name: 'Kim Kicked' },
+  /** Invited before group approval; the invite was cancelled before their JOIN_GROUP. */
+  cancelled: { address: fakeAddress('early-cancelled'), name: 'Cal Cancelled' },
+};
+
+/**
+ * Add MINTER's first months: decisions with txGroupId 0 (NOT_REQUIRED, from
+ * before group approval; the world's first with txGroupId 694 is at block
+ * 2,300,000), about two years ago:
+ *
+ * - Ivy Invited: invited at block 1,900,000; never joined.
+ * - Jo Joined: invited at 1,900,100, joined at 1,900,600, made a Minter
+ *   Admin at 1,950,000.
+ * - Ash Asked: asked to join at 1,905,000; invited at 1,905,800.
+ * - Kim Kicked: invited at 1,906,000, joined at 1,906,400, removed at
+ *   1,960,000.
+ * - Cal Cancelled: invited at 1,910,000; the invite cancelled at 1,910,300;
+ *   joined at 1,910,600 (a join request).
+ * - At 1,915,000, an invite to another group (4242) cancelled, for Ivy.
+ *
+ * Core's answer for a cancelled invite leaves out its group and invitee (the
+ * raw bytes have them: cancelTargets). Returns the signatures, by person.
+ */
+export function addEarlyEra(world) {
+  const admin = fakeAddress('admin-6');
+  for (const { address, name } of Object.values(EARLY)) {
+    world.accounts.set(address, {
+      address,
+      name,
+      level: 0,
+      blocks: 0,
+      publicKey: pk(address),
+      reference: sig(`ref:${address}`),
+      balance: 0.5,
+    });
+    world.names.set(name, address);
+  }
+  const row = (type, h, extra) => {
+    const tx = {
+      type,
+      timestamp: blockTime(h) - 20_000,
+      reference: sig(`r:early:${type}:${h}`),
+      fee: '0.01000000',
+      signature: sig(`early:${type}:${h}`),
+      txGroupId: 0,
+      blockHeight: h,
+      approvalStatus: 'NOT_REQUIRED',
+      creatorAddress: admin,
+      adminPublicKey: pk(admin),
+      ...extra,
+    };
+    world.decided.push(tx);
+    return tx.signature;
+  };
+  const invite = (who, h, extra = {}) =>
+    row('GROUP_INVITE', h, { groupId: GROUP, invitee: who, timeToLive: 0, ...extra });
+  const join = (who, h) =>
+    row('JOIN_GROUP', h, {
+      creatorAddress: who,
+      adminPublicKey: undefined,
+      joinerPublicKey: pk(who),
+      groupId: GROUP,
+    });
+  const cancel = (target, h, extra = {}) => {
+    const signature = row('CANCEL_GROUP_INVITE', h, extra);
+    world.cancelTargets.set(signature, target);
+    return signature;
+  };
+  const { invited, joined, asked, kicked, cancelled } = EARLY;
+  return {
+    invited: { invite: invite(invited.address, 1_900_000) },
+    joined: {
+      invite: invite(joined.address, 1_900_100),
+      join: join(joined.address, 1_900_600),
+      admin: row('ADD_GROUP_ADMIN', 1_950_000, {
+        ownerPublicKey: pk(admin),
+        adminPublicKey: undefined,
+        groupId: GROUP,
+        member: joined.address,
+      }),
+    },
+    asked: { join: join(asked.address, 1_905_000), invite: invite(asked.address, 1_905_800) },
+    kicked: {
+      invite: invite(kicked.address, 1_906_000),
+      join: join(kicked.address, 1_906_400),
+      kick: row('GROUP_KICK', 1_960_000, { groupId: GROUP, member: kicked.address }),
+    },
+    cancelled: {
+      invite: invite(cancelled.address, 1_910_000),
+      cancel: cancel({ groupId: GROUP, invitee: cancelled.address }, 1_910_300),
+      join: join(cancelled.address, 1_910_600),
+    },
+    otherGroup: cancel({ groupId: 4242, invitee: invited.address }, 1_915_000),
+  };
+}
+
 // ---- Minter Admin polls (encrypted to the Minter Admins) ---------------------
 
 /**

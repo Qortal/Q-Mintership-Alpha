@@ -208,6 +208,22 @@ export async function withCancelInviteTargets(rows: TxRow[]): Promise<TxRow[]> {
   });
 }
 
+/**
+ * `rows` with the group and invitee read from the bytes of each cancelled
+ * invite that lacks them and doesn't carry MINTER's approval (txGroupId
+ * 694): one from before group approval (txGroupId 0) counts as MINTER's
+ * only when its bytes say so.
+ */
+async function withUnplacedCancelTargets(rows: TxRow[]): Promise<TxRow[]> {
+  const unplaced = rows.filter(
+    (tx) =>
+      tx.type === 'CANCEL_GROUP_INVITE' && typeof tx.groupId !== 'number' && tx.txGroupId !== G
+  );
+  if (!unplaced.length) return rows;
+  const placed = new Map((await withCancelInviteTargets(unplaced)).map((tx) => [tx.signature, tx]));
+  return rows.map((tx) => placed.get(tx.signature) ?? tx);
+}
+
 /** The group transaction types that make up an address's MINTER history. */
 export const HISTORY_TYPES: readonly GroupTxType[] = [
   'JOIN_GROUP',
@@ -223,9 +239,9 @@ export const HISTORY_TYPES: readonly GroupTxType[] = [
 
 /**
  * An address's confirmed group transactions (as creator or as target),
- * newest first, reduced to MINTER. At most 5 pages (500 rows): enough for
- * anyone's own history; an admin's created invites for others are included
- * and filtered by the caller.
+ * newest first, reduced to MINTER (withUnplacedCancelTargets). At most 5
+ * pages (500 rows): enough for anyone's own history; an admin's created
+ * invites for others are included and filtered by the caller.
  */
 export function getAddressHistory(
   address: string,
@@ -246,7 +262,7 @@ export function getAddressHistory(
           })}`,
         { maxPages: 5 }
       );
-      return { ...result, rows: result.rows.filter(isMinterTx) };
+      return { ...result, rows: (await withUnplacedCancelTargets(result.rows)).filter(isMinterTx) };
     },
     { ttlMs: 2 * 60_000, force: options.force }
   );
@@ -294,7 +310,12 @@ export function getDecisionsInRange(
   );
 }
 
-/** Confirmed group transactions of the given types in a block window, any txGroupId (JOIN/LEAVE use 0). */
+/**
+ * Confirmed group transactions of the given types in a block window, any
+ * txGroupId (JOIN/LEAVE use 0, and so do decisions from before group
+ * approval), newest first, reduced to MINTER group changes
+ * (withUnplacedCancelTargets). At most 50 pages.
+ */
 export function getGroupTxsInRange(
   types: readonly GroupTxType[],
   startBlock: number,
@@ -320,7 +341,7 @@ export function getGroupTxsInRange(
           })}`,
         { maxPages: 50 }
       );
-      return { ...result, rows: result.rows.filter(isMinterTx) };
+      return { ...result, rows: (await withUnplacedCancelTargets(result.rows)).filter(isMinterTx) };
     },
     { ttlMs: options.ttlMs ?? 5 * 60_000, force: options.force, slot: options.slot }
   );

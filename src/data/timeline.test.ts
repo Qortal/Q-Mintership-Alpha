@@ -3,9 +3,11 @@ import { fetchCallsFor } from '../test/setup';
 import { ADDR, MS_PER_BLOCK, NOW, TIP, installWorld } from '../test/world';
 import {
   DECLINED,
+  EARLY,
   JOINERS,
   UNINVITED,
   addDecline,
+  addEarlyEra,
   addJoins,
   addUninvited,
 } from '../../e2e/world.mjs';
@@ -547,5 +549,27 @@ describe('History: declined join requests', () => {
     // One history read per kicked person, paged.
     expect(fetchCallsFor(`/transactions/search?address=${DECLINED.address}`)).toHaveLength(1);
     expect(fetchCallsFor(`/transactions/search?address=${waiting.subject}`)).toHaveLength(1);
+  });
+});
+
+describe('History: before group approval', () => {
+  it('an own history keeps a cancelled invite whose bytes say it was MINTER’s, whatever its txGroupId', async () => {
+    const { world } = installWorld('learner');
+    const sigs = addEarlyEra(world);
+    const cal = await getAddressHistory(EARLY.cancelled.address);
+    // Core's answer leaves out its group and invitee, and its txGroupId is 0.
+    expect(cal.rows.find((r) => r.signature === sigs.cancelled.cancel)).toMatchObject({
+      txGroupId: 0,
+      groupId: 694,
+      invitee: EARLY.cancelled.address,
+    });
+    const events = buildTimeline(withOwnSubject(cal.rows, EARLY.cancelled.address), CTX);
+    expect(events.find((e) => e.signature === sigs.cancelled.join)?.title).toBe(
+      'Asked to join MINTER'
+    );
+    // Another group's cancelled invite isn't MINTER history.
+    const ivy = (await getAddressHistory(EARLY.invited.address)).rows.map((r) => r.signature);
+    expect(ivy).toContain(sigs.invited.invite);
+    expect(ivy).not.toContain(sigs.otherGroup);
   });
 });

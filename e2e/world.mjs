@@ -854,7 +854,16 @@ export function answerCore(world, pathname, sp) {
     const name = decodeURIComponent(m[1]);
     const identifier = decodeURIComponent(m[2]);
     const r = world.records.find((x) => x.name === name && x.identifier === identifier);
+    // A record the node lists but doesn't give (`unavailable`: its status, e.g. BLOCKED).
+    if (r?.unavailable) return json({ error: 1, message: 'data unavailable' }, 404);
     return r ? json(r.body) : json({ error: 1401, message: 'not found' }, 404);
+  }
+  if ((m = p.match(/^\/arbitrary\/resource\/status\/JSON\/([^/]+)\/([^/]+)$/))) {
+    const name = decodeURIComponent(m[1]);
+    const identifier = decodeURIComponent(m[2]);
+    const r = world.records.find((x) => x.name === name && x.identifier === identifier);
+    const status = r ? (r.unavailable ?? 'READY') : 'NOT_PUBLISHED';
+    return json({ id: status, status, localChunkCount: status === 'READY' ? 1 : 0, totalChunkCount: 1 });
   }
   return undefined;
 }
@@ -1356,6 +1365,54 @@ export const FORMER_READY = {
   removed: { address: fakeAddress('former-ready-removed'), name: 'Fern Former' },
   left: { address: fakeAddress('former-ready-left'), name: 'Leif Left Before' },
 };
+
+/**
+ * The lapsed person nominated again (Simon, 2026-11-24: igorcoin nominated
+ * Stone Golem again, and the comments of the nomination that lapsed came
+ * along): Nora Nominator published her record again a day ago, so its first
+ * publish, ten days ago, is a nomination of its own, which lapsed. Its
+ * comments (a question and the nominee's reply) stay with the new one,
+ * marked as from the previous nomination; the new one has one of its own.
+ */
+export function addRenomination(world) {
+  const DAY = 86_400_000;
+  const record = world.records.find(
+    (r) => r.name === PEOPLE.nominator.name && r.identifier === `qmp-nomination-${ADDR.lapsed}`
+  );
+  record.updated = NOW - DAY;
+  const key = ADDR.lapsed;
+  const comment = (name, suffix, ageMs, body) =>
+    world.records.push({
+      name,
+      identifier: `qmp-comment-${key}-${suffix}`,
+      created: NOW - ageMs,
+      body: { v: 1, key, ...body },
+    });
+  comment(PEOPLE.admin.name, 'again1', 9.5 * DAY, {
+    text: 'Is this node still online? I couldn’t find it in the minting list this week.',
+  });
+  comment(PEOPLE.lapsed.name, 'again2', 9 * DAY, {
+    text: 'It is back online now: the router had dropped its port forward.',
+    replyTo: `qmp-comment-${key}-again1`,
+  });
+  comment(PEOPLE.nominator.name, 'again3', 12 * 3_600_000, {
+    text: 'Nominating again: the node has been online all week.',
+  });
+  return { ids: { question: `qmp-comment-${key}-again1` } };
+}
+
+/**
+ * A node that blocks Nora Nominator (Simon, 2026-11-25: Minter Admins who block a
+ * nominator never saw that nominator's nomination): on top of addRenomination, it
+ * lists her nomination records but never gives their text, as Core does for a
+ * blocked name's off-chain data.
+ */
+export function addBlockedNominator(world) {
+  addRenomination(world);
+  for (const record of world.records)
+    if (record.name === PEOPLE.nominator.name && record.identifier.startsWith('qmp-nomination-'))
+      record.unavailable = 'BLOCKED';
+}
 
 /**
  * Add FORMER_READY to the world: their accounts, their MINTER history (an

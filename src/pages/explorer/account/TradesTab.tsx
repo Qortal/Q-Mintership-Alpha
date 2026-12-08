@@ -60,7 +60,12 @@ export default function TradesTab({ address }: { address: string }) {
     () =>
       portal.data && atRows.data
         ? summariseOffers(
-            offerOutcomes(atRows.data.deployed, soldAts(portal.data), new Set(atRows.data.paidBack))
+            offerOutcomes(
+              atRows.data.deployed,
+              soldAts(portal.data),
+              new Set(atRows.data.paidBack),
+              atRows.data.payoutsFrom ?? null
+            )
           )
         : null,
     [portal.data, atRows.data]
@@ -101,7 +106,7 @@ export default function TradesTab({ address }: { address: string }) {
           ) : null}
           {volume?.periods.length ? (
             <BreakdownCard title="Over time" id="trades-over-time">
-              <VolumeChart periods={volume.periods} unit={volume.unit} />
+              <VolumeChart periods={volume.periods} unit={volume.unit} untimed={volume.untimed} />
             </BreakdownCard>
           ) : null}
           {offers?.total.made ? (

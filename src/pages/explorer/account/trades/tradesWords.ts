@@ -7,19 +7,24 @@ import {
   type OfferTotals,
   type PeriodUnit,
   type PortalSide,
-  type TradeChain,
+  type TradeCoin,
 } from '../../../../rules/explorer/portalTrades';
 import { formatCount, plural } from '../../../../utils/format';
 
 /** "1,234.57 QORT", rounded to the hundredth. */
 export const qortText = (atomic: bigint) => `${qortWords(atomic)} QORT`;
 
-/** "43.2109 LTC". */
-export const coinText = (atomic: bigint, chain: TradeChain) =>
-  `${coinWords(atomic)} ${COINS[chain].code}`;
+/** "43.2109 LTC"; "another coin" for one not named (its amount not known when 0). */
+export const coinText = (atomic: bigint, chain: TradeCoin) =>
+  chain === 'OTHER'
+    ? atomic > 0n
+      ? `${coinWords(atomic)} of another coin`
+      : 'another coin'
+    : `${coinWords(atomic)} ${COINS[chain].code}`;
 
-/** "Litecoin (LTC)". */
-export const coinName = (chain: TradeChain) => `${COINS[chain].name} (${COINS[chain].code})`;
+/** "Litecoin (LTC)"; "Another coin". */
+export const coinName = (chain: TradeCoin) =>
+  chain === 'OTHER' ? COINS.OTHER.name : `${COINS[chain].name} (${COINS[chain].code})`;
 
 export const SIDE_LABEL: Record<PortalSide, string> = { sold: 'Sold', bought: 'Bought' };
 
@@ -30,6 +35,7 @@ export const OUTCOME_LABEL: Record<OfferOutcome, string> = {
   completed: 'Completed',
   ended: 'Ended without a trade',
   open: 'Open',
+  unknown: 'Not known (older than the payouts read)',
 };
 
 /** "678 completed · 475 ended without a trade · 1 open", leaving out the ones at 0. */
@@ -38,6 +44,7 @@ export function offersLine(totals: OfferTotals): string {
   if (totals.completed) parts.push(`${formatCount(totals.completed)} completed`);
   if (totals.ended) parts.push(`${formatCount(totals.ended)} ended without a trade`);
   if (totals.open) parts.push(`${formatCount(totals.open)} open`);
+  if (totals.unknown) parts.push(`${formatCount(totals.unknown)} not known`);
   return parts.join(' · ') || 'none yet';
 }
 

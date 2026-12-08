@@ -180,25 +180,44 @@ export const RECORD_CLOCK_SLACK_MS = 10 * 60_000;
  * waiting round's does; with none after it either, a re-invite carries the
  * decided round over. With no pending invite and no newer records, the round
  * is the one the last invite decided.
+ *
+ * The decided round is the records the last decided invite (`decidedAt`, when
+ * it was made) answered, by the same window, up to its decision: not every
+ * record before it (Simon, 2026-11-20: once Jonny's November invite was
+ * rejected, his nomination showed October's nominator and text again). With
+ * none in that window it is the newest record before the decision.
  */
 export function pickRound<T extends { publishedAt: number }>(
   entries: T[],
-  ctx: { decidedEnd: number | null; pendingAt: number | null; nowMs: number; windowMs: number }
+  ctx: {
+    decidedEnd: number | null;
+    decidedAt?: number | null;
+    pendingAt: number | null;
+    nowMs: number;
+    windowMs: number;
+  }
 ): { entries: T[]; fresh: boolean } {
   const sorted = [...entries].sort((a, b) => a.publishedAt - b.publishedAt);
   const end = ctx.decidedEnd ?? Number.NEGATIVE_INFINITY;
   const fresh = sorted.filter((e) => e.publishedAt > end);
+  const decidedRound = (): T[] => {
+    const before = sorted.filter((e) => e.publishedAt <= end);
+    if (ctx.decidedAt === null || ctx.decidedAt === undefined) return before;
+    const from = ctx.decidedAt - ctx.windowMs - RECORD_CLOCK_SLACK_MS;
+    const answered = before.filter((e) => e.publishedAt >= from);
+    return answered.length ? answered : before.slice(-1);
+  };
   if (ctx.pendingAt !== null) {
     const from = ctx.pendingAt - ctx.windowMs - RECORD_CLOCK_SLACK_MS;
     const answered = fresh.filter((e) => e.publishedAt >= from);
     if (answered.length) return { entries: answered, fresh: true };
-    return { entries: fresh.length ? [fresh[fresh.length - 1]] : sorted, fresh: true };
+    return { entries: fresh.length ? [fresh[fresh.length - 1]] : decidedRound(), fresh: true };
   }
   if (fresh.length) {
     const active = fresh.filter((e) => ctx.nowMs - e.publishedAt <= ctx.windowMs);
     return { entries: active.length ? active : [fresh[fresh.length - 1]], fresh: true };
   }
-  return { entries: sorted.filter((e) => e.publishedAt <= end), fresh: false };
+  return { entries: decidedRound(), fresh: false };
 }
 
 /**
@@ -283,6 +302,81 @@ export function lapsedRounds<T extends { publishedAt: number }>(
     lapsed.push({ records: round, endedAt });
   }
   return lapsed;
+}
+
+/** How a nominee's earlier round ended. */
+export type EarlierOutcome = 'approved' | 'rejected' | 'expired' | 'lapsed';
+
+/**
+ * A nominee's round before the one shown (Simon, 2026-11-24: comments from
+ * a previous nomination stay with the new one, marked, with how it ended).
+ */
+export interface EarlierRound {
+  /** Its first record, or its invite without one (ms). */
+  startedAt: number;
+  /** Its invite's decision, or the end of its wait (ms). */
+  endedAt: number;
+  outcome: EarlierOutcome;
+  /** The invite that decided it (its comments' key); null for one that lapsed. */
+  invite: { signature: string; at: number } | null;
+}
+
+/** A decided MINTER invite of the nominee: when it was made and decided, and how. */
+export interface DecidedInvite {
+  signature: string;
+  at: number;
+  decidedAt: number;
+  outcome: Exclude<EarlierOutcome, 'lapsed'>;
+}
+
+/**
+ * The nominee's rounds before the shown one, oldest first: each invite
+ * decided before it (all but the shown round's own, `current.invite`), and
+ * the rounds of records before it that lapsed (lapsedRounds). A record less
+ * than a window before the shown round's first (`current.start`) still
+ * belongs to the shown round, as in lapsedRounds. `pending` are the
+ * nominee's invites still waiting, which no lapsed round may contain.
+ */
+export function earlierRounds<T extends { publishedAt: number }>(
+  records: readonly T[],
+  decided: readonly DecidedInvite[],
+  pending: readonly InviteSpan[],
+  ctx: { current: { start: number; invite: string | null }; windowMs: number; nowMs: number }
+): EarlierRound[] {
+  const rounds: EarlierRound[] = [];
+  for (const invite of decided) {
+    if (invite.signature === ctx.current.invite) continue;
+    const answered = nominationAnswered(records, invite.at, ctx.windowMs);
+    rounds.push({
+      startedAt: Math.min(answered?.publishedAt ?? invite.at, invite.at),
+      endedAt: invite.decidedAt,
+      outcome: invite.outcome,
+      invite: { signature: invite.signature, at: invite.at },
+    });
+  }
+  // Back from the shown round's first record, the records still waiting when the next came.
+  let start = ctx.current.start;
+  for (const record of [...records].sort((a, b) => b.publishedAt - a.publishedAt)) {
+    if (record.publishedAt >= start) continue;
+    if (start - record.publishedAt > ctx.windowMs) break;
+    start = record.publishedAt;
+  }
+  const spans: InviteSpan[] = [
+    ...decided.map((invite) => ({ at: invite.at, decidedAt: invite.decidedAt })),
+    ...pending,
+  ];
+  for (const round of lapsedRounds(
+    records.filter((record) => record.publishedAt < start),
+    spans,
+    { windowMs: ctx.windowMs, nowMs: ctx.nowMs, from: Number.NEGATIVE_INFINITY }
+  ))
+    rounds.push({
+      startedAt: round.records[0].publishedAt,
+      endedAt: round.endedAt,
+      outcome: 'lapsed',
+      invite: null,
+    });
+  return rounds.sort((a, b) => a.startedAt - b.startedAt || a.endedAt - b.endedAt);
 }
 
 /** When a waiting nomination drops off the open list (ms). */

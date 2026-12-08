@@ -83,6 +83,9 @@ export const CHANGELOG: Release[] = [
           'A decided invite that answered a nomination says “Proposed by” its nominator, then “First approval by” the Minter Admin whose invite started the round, on the decision’s own page. History and the Minter Profile’s timeline say “proposed by” the nominator too. An invite a Minter Admin made without a nomination still names them.',
           'A re-nomination shows only its own nominator, reason, community votes and supports: those of an earlier nomination of the same person stay with its own round.',
           'History lists the nominations that lapsed: no Minter Admin signed them within the waiting window. Each says who was nominated, by whom and when it lapsed, and opens the nomination. They are among All, and Lapsed nominations shows them alone.',
+          'When someone is nominated again, the comments on their earlier nominations stay with the new one, folded under Comments from previous nominations. Each has a Previous nomination tag: pointing at it says when the comment was written and how that nomination ended, and pressing it links to how it ended. They can be read there, not answered.',
+          'A nomination’s comment count is its own comments, with the earlier ones beside it: Comments (2) · 9 earlier.',
+          'A nomination whose text your node doesn’t give still shows who nominated whom and when, with a note in place of the reason: its nominator is blocked on your node (Hub’s Blocked users), or the text hasn’t reached your node yet. A support your node doesn’t give still counts; only its note is missing.',
         ],
       },
       {
@@ -133,6 +136,7 @@ export const CHANGELOG: Release[] = [
           'QORT minted reads accounts whose balance Core writes as 0E-8, and says when it can’t read something, with Retry.',
           'Connections reads every QORT payment each way (up to 10,000) and every asset transfer and multi-payment (up to 5,000). Once Overview has read an account’s whole history, Connections, Compare and the sponsee lists use all of it.',
           'Connections lists Q-Asset trades: who an account bought from and sold to, for what, with the two orders behind each; on the circle, what came in and what went out both count.',
+          'Connections, under In Q-Mintership, lists who nominated and supported someone in every round they were nominated in, each with its round.',
           'Connections has one Account report: everything read on chain about the account and its connections, with Core’s own sponsorship report, as a plain Markdown file to save or copy. Each connection names its block, date and full signature, and the report says what was read. It suggests reading the whole history first, and can do it there.',
           'A Trades tab, between Transactions and Assets: the QORT an account sold and bought on Q-Trade, every chain, the trade offers it made and how each ended (completed, ended without a trade, open), and its Q-Asset trades, summed up at the top.',
           'Under the summary, a breakdown: the QORT it sold and bought by coin, over time as a chart or a table, its offers by coin, by Q-Asset, and highlights: its biggest trades and averages, and the accounts it traded with most. Its trades are listed under it, each with its coin, its price, the other account and its AT.',

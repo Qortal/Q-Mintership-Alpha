@@ -26,6 +26,7 @@ import { alpha, useTheme, type Theme } from '@mui/material/styles';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import HighlightOffOutlinedIcon from '@mui/icons-material/HighlightOffOutlined';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
+import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
 import { Card } from '../../../../components/common/Section';
 import { PersonInline } from '../../../../components/common/Person';
 import { coinAccent } from '../../../../components/explorer/coinAccent';
@@ -42,6 +43,7 @@ import {
   type PortalTrade,
   type SideTotals,
   type TradeChain,
+  type TradeCoin,
 } from '../../../../rules/explorer/portalTrades';
 import { qortPerUnit, type AssetTradesSummary } from '../../../../rules/explorer/trades';
 import { formatCount, formatDate, plural } from '../../../../utils/format';
@@ -150,7 +152,7 @@ function ShareBar({
   );
 }
 
-function SideLine({ totals, chain }: { totals: SideTotals; chain: TradeChain }) {
+function SideLine({ totals, chain }: { totals: SideTotals; chain: TradeCoin }) {
   if (!totals.count) return <>none</>;
   const price = coinPerQort(totals.coin, totals.qort);
   return (
@@ -158,7 +160,7 @@ function SideLine({ totals, chain }: { totals: SideTotals; chain: TradeChain }) 
       {qortText(totals.qort)} for {coinText(totals.coin, chain)}
       <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>
         {tradeCount(totals.count)}
-        {price ? ` · on average ${price} ${COINS[chain].code} per QORT` : ''}
+        {price && chain !== 'OTHER' ? ` · on average ${price} ${COINS[chain].code} per QORT` : ''}
       </Box>
     </>
   );
@@ -216,9 +218,11 @@ export function CoinBreakdown({ summary }: { summary: PortalSummary }) {
               </dd>
               <dt>When</dt>
               <dd>
-                {coin.first === coin.last
-                  ? formatDate(coin.first)
-                  : `${formatDate(coin.first)} to ${formatDate(coin.last)}`}
+                {!coin.first
+                  ? 'Time not known'
+                  : coin.first === coin.last
+                    ? formatDate(coin.first)
+                    : `${formatDate(coin.first)} to ${formatDate(coin.last)}`}
               </dd>
             </Typography>
           </Box>
@@ -228,12 +232,13 @@ export function CoinBreakdown({ summary }: { summary: PortalSummary }) {
   );
 }
 
-const OUTCOMES: readonly OfferOutcome[] = ['completed', 'ended', 'open'];
+const OUTCOMES: readonly OfferOutcome[] = ['completed', 'ended', 'open', 'unknown'];
 
 const OUTCOME_ICON: Record<OfferOutcome, typeof CheckCircleOutlinedIcon> = {
   completed: CheckCircleOutlinedIcon,
   ended: HighlightOffOutlinedIcon,
   open: ScheduleOutlinedIcon,
+  unknown: HelpOutlineOutlinedIcon,
 };
 
 function outcomeColour(theme: Theme, outcome: OfferOutcome): string {
@@ -343,8 +348,10 @@ export function AssetBreakdown({ summary }: { summary: AssetTradesSummary }) {
       }}
     >
       {summary.assets.map((asset) => {
-        const boughtPrice = qortPerUnit(asset.qortPaid, asset.bought);
-        const soldPrice = qortPerUnit(asset.qortGot, asset.sold);
+        // Per unit traded for QORT: units got for another asset paid no QORT (Hub's Explorer
+        // port, 2026-11-22).
+        const boughtPrice = qortPerUnit(asset.qortPaid, asset.boughtForQort);
+        const soldPrice = qortPerUnit(asset.qortGot, asset.soldForQort);
         return (
           <Box component="li" key={`${asset.assetId}:${asset.asset}`} sx={FIELD_BLOCK_SX}>
             <Typography

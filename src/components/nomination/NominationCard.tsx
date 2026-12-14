@@ -48,6 +48,8 @@ export interface NominationCardProps {
   actions?: ReactNode;
   /** Shorter: the reason is clamped and supporters' notes are hidden. */
   compact?: boolean;
+  /** Supporters' notes are hidden, but the reason shows as on a decision card (lists). */
+  hideNotes?: boolean;
   /** Leave out the nominee line (on the nominee's own page). */
   hideNominee?: boolean;
   /** When a decided nomination ended (ms), for "Expired 3 days ago". */
@@ -72,6 +74,7 @@ export function NominationCard({
   now,
   actions,
   compact,
+  hideNotes,
   hideNominee,
   endedAt,
   copyLink = true,
@@ -82,11 +85,12 @@ export function NominationCard({
   const window = n.decision?.window ?? null;
   const by = n.nomination?.publisher;
   const supporters = n.supporters.map((s) => s.publisher);
-  const notes = compact
-    ? []
-    : n.supporters.flatMap((s) =>
-        'note' in s.record && s.record.note ? [{ who: s.publisher, note: s.record.note }] : []
-      );
+  const notes =
+    compact || hideNotes
+      ? []
+      : n.supporters.flatMap((s) =>
+          'note' in s.record && s.record.note ? [{ who: s.publisher, note: s.record.note }] : []
+        );
   const ended = ENDED_TEXT[n.state];
   // No name in the record or the member list (a chain-only nomination): look it up.
   const nominee = useDisplayName(n.nominee, n.nomineeName ?? undefined);

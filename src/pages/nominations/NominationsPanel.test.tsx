@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeAddress } from '../../../e2e/world.mjs';
 import { PROPOSE_NOMINATION } from '../../constants/words';
+import { lineClamp } from '../../test/lineClamp';
 import { renderPage } from '../../test/render';
 import { mockFetchRoute, mockQortalRequest, qortalCallsFor } from '../../test/setup';
 import { ADDR, TIP } from '../../test/world';
@@ -357,25 +358,85 @@ describe('Decisions → Nominations', () => {
   });
 });
 
+const originalMatchMedia = window.matchMedia;
+
+/** matchMedia for a frame of `width` × `height` (the min/max width and height queries). */
+function frame(width: number, height: number) {
+  window.matchMedia = ((query: string) => {
+    const sizes = [...query.matchAll(/\((min|max)-(width|height):\s*([\d.]+)px\)/g)];
+    const matches =
+      sizes.length > 0 &&
+      sizes.every(([, edge, side, value]) => {
+        const size = side === 'width' ? width : height;
+        return edge === 'min' ? size >= Number(value) : size <= Number(value);
+      });
+    return { ...originalMatchMedia(query), matches };
+  }) as typeof window.matchMedia;
+}
+
+describe('Decisions: a nomination’s whole reason on both lists', () => {
+  const heights = Object.getOwnPropertyDescriptors(HTMLElement.prototype);
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    for (const key of ['scrollHeight', 'clientHeight'] as const) {
+      const original = heights[key];
+      if (original) Object.defineProperty(HTMLElement.prototype, key, original);
+      else Reflect.deleteProperty(HTMLElement.prototype, key);
+    }
+  });
+
+  /** Every text `px` tall; one cut to 4 lines shows 96 px of it. */
+  function textHeight(px: number) {
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get: () => px,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get: () => Math.min(px, 96),
+    });
+  }
+
+  /** Nominations, and All Decisions' "Waiting for a Minter Admin". */
+  const LISTS = [NOMINATIONS, '/decisions?show=decisions'];
+  const reason = (wren: HTMLElement) =>
+    within(wren).getByText(/^I've worked with Wren Waiting for months/);
+
+  it('shows it whole on a wider screen, as a decision card does, without supporters’ notes', async () => {
+    for (const path of LISTS) {
+      const { unmount } = await open('nominator', path);
+      const wren = await card('Wren Waiting');
+      expect(lineClamp(reason(wren))).toBeNull();
+      expect(within(wren).queryByRole('button', { name: /whole reason/ })).toBeNull();
+      // Her supporter's note is on her own page.
+      expect(within(wren).queryByText(/Seen them help in the minting chat/)).toBeNull();
+      unmount();
+    }
+  });
+
+  it('on a phone, a long one shows its first lines with Show the whole reason', async () => {
+    const user = userEvent.setup();
+    frame(390, 844);
+    textHeight(300);
+    for (const path of LISTS) {
+      const { unmount } = await open('nominator', path);
+      const wren = await card('Wren Waiting');
+      expect(lineClamp(reason(wren))).toBe('4');
+      await user.click(within(wren).getByRole('button', { name: 'Show the whole reason' }));
+      expect(within(wren).getByRole('button', { name: 'Show less' })).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      );
+      expect(lineClamp(reason(wren))).toBeNull();
+      unmount();
+    }
+  });
+});
+
 describe('Decisions: Propose nomination at every width', () => {
-  const originalMatchMedia = window.matchMedia;
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
   });
-
-  /** matchMedia for a frame of `width` × `height` (the min/max width and height queries). */
-  function frame(width: number, height: number) {
-    window.matchMedia = ((query: string) => {
-      const sizes = [...query.matchAll(/\((min|max)-(width|height):\s*([\d.]+)px\)/g)];
-      const matches =
-        sizes.length > 0 &&
-        sizes.every(([, edge, side, value]) => {
-          const size = side === 'width' ? width : height;
-          return edge === 'min' ? size >= Number(value) : size <= Number(value);
-        });
-      return { ...originalMatchMedia(query), matches };
-    }) as typeof window.matchMedia;
-  }
 
   it('is a round floating button on a phone, icon only, named for screen readers', async () => {
     frame(360, 780);

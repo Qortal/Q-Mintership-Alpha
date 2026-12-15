@@ -304,6 +304,11 @@ describe('Kick a member', () => {
     await u.type(screen.getByRole('textbox', { name: 'Reason' }), 'Not minting');
     await u.click(submitButton('kick', 'Leo Learner'));
     const hub = await screen.findByRole('dialog', { name: /Kick: Leo Learner/ }, T);
+    // A member's kick keeps Hub's member wording.
+    expect(
+      within(hub).getByText('Hub asks you to allow kicking this member from MINTER.')
+    ).toBeVisible();
+    expect(within(hub).getByText('The member.')).toBeVisible();
     await u.click(within(hub).getByRole('button', { name: 'Continue to Hub' }));
     expect(await within(hub).findByText('Step 1 done: proposed', {}, T)).toBeVisible();
     expect(within(hub).getByText(/You cancelled step 2 in Hub/)).toBeVisible();

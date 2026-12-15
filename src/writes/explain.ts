@@ -45,6 +45,15 @@ export const HUB_DIALOGS: Record<string, HubDialogText> = {
     check: ['The member.', 'The group is MINTER.', 'The fee.'],
     notes: ['This only proposes the kick. It happens if enough Minter Admins approve.'],
   },
+  /** KICK_FROM_GROUP when it declines a join request: the account isn't a member yet. */
+  DECLINE_JOIN_REQUEST: {
+    hubAsks:
+      'Hub asks you to allow kicking this account from MINTER, which is how a join request is declined.',
+    check: ['The account that asked to join.', 'The group is MINTER.', 'The fee.'],
+    notes: [
+      'This only proposes declining the request. It happens if enough Minter Admins approve.',
+    ],
+  },
   BAN_FROM_GROUP: {
     hubAsks: 'Hub asks you to allow banning this account from MINTER.',
     check: ['The account.', 'The group is MINTER.', 'The fee.'],

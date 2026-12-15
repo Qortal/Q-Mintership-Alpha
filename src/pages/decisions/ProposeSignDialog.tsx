@@ -110,7 +110,8 @@ export function ProposeSignDialog({
   const start = proposal.subject.slice(0, 6);
   const shown = who.startsWith(start) ? who : `${who} (${start}…)`;
   const proposeStep: HubStep = {
-    action: info.action,
+    // A decline is a KICK_FROM_GROUP too, explained for an account that isn't a member.
+    action: proposal.kind === 'kick' && proposal.decline ? 'DECLINE_JOIN_REQUEST' : info.action,
     title: 'Propose it',
     detail: (
       <Typography variant="body2">

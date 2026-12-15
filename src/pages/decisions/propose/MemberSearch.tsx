@@ -1,5 +1,5 @@
 /**
- * Remove a member, Ban an account and Make a Minter Admin pick from MINTER's
+ * Kick a member, Ban an account and Make a Minter Admin pick from MINTER's
  * members with a dropdown while typing, as Propose nomination does (Simon,
  * 2026-10-18: "for the members of MINTER Group You dont have to list them
  * there as there is too many of them, just the dropdown while typing is fine
@@ -42,7 +42,7 @@ interface Suggestion {
 }
 
 const WAITING_WORDS = {
-  kick: 'A removal is waiting for approvals',
+  kick: 'A kick is waiting for approvals',
   ban: 'A ban is waiting for approvals',
   addAdmin: 'Already proposed: waiting for approvals',
 } as const;

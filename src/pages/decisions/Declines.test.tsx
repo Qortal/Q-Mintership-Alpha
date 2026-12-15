@@ -51,7 +51,7 @@ describe('Declines in Decisions', () => {
       within(card).getByRole('button', { name: /^Approve: Decline a join request/ })
     ).toBeVisible();
     expect(
-      screen.getByRole('article', { name: 'Remove from MINTER, Kai Target' })
+      screen.getByRole('article', { name: 'Kick from MINTER, Kai Target' })
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Approve several' }));
@@ -78,7 +78,7 @@ describe('Declines in Decisions', () => {
     ).toBeInTheDocument();
     const card = await screen.findByRole('article', { name: /^Decline a join request/ }, T);
     expect(within(card).getByText('Approved', { selector: '.MuiChip-label' })).toBeVisible();
-    expect(screen.queryByText(/Remove from MINTER/)).toBeNull();
+    expect(screen.queryByText(/Kick from MINTER/)).toBeNull();
   });
 });
 

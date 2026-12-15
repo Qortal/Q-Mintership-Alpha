@@ -619,10 +619,10 @@ describe('Home: approved, one step left', () => {
 describe('Home: former members', () => {
   it('tells a kicked member when, that the level stays, and how to come back', async () => {
     await renderPage(<HomePage />, { persona: 'kicked' });
-    await headline('Kit Kicked, you were removed from MINTER');
-    const hero = screen.getByRole('region', { name: /removed from MINTER/ });
+    await headline('Kit Kicked, you were kicked from MINTER');
+    const hero = screen.getByRole('region', { name: /kicked from MINTER/ });
     expect(hero).toHaveTextContent(
-      /removed you on 26 Aug 2026 \(46 days ago\), proposed by Admin B/
+      /kicked you on 26 Aug 2026 \(46 days ago\), proposed by Admin B/
     );
     expect(hero).toHaveTextContent(/level 3 with 210,000 blocks minted/);
     expect(hero).toHaveTextContent(/A new nomination is possible\. Nominators, minters at level 5/);
@@ -637,15 +637,15 @@ describe('Home: former members', () => {
     expect(within(hero).queryByRole('button', { name: /^Copy your/ })).toBeNull();
   });
 
-  it('words a removal right for an account that was never a member', async () => {
+  it('words a kick right for an account that was never a member', async () => {
     const { world, address } = await renderPage(<HomePage />, { persona: 'kicked' });
-    await headline('Kit Kicked, you were removed from MINTER');
+    await headline('Kit Kicked, you were kicked from MINTER');
     world.decided = world.decided.filter(
       (tx: { type: string; invitee?: string }) =>
         !(tx.type === 'GROUP_INVITE' && tx.invitee === address)
     );
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(await headline("You were removed from MINTER's join list")).toBeInTheDocument();
+    expect(await headline("You were kicked from MINTER's join list")).toBeInTheDocument();
     expect(screen.getByText('Not in MINTER')).toBeInTheDocument();
   });
 
@@ -653,7 +653,8 @@ describe('Home: former members', () => {
     await renderPage(<HomePage />, { persona: 'banned' });
     await headline('Bram Banned, your account is banned from MINTER');
     const hero = screen.getByRole('region', { name: /banned from MINTER/ });
-    expect(hero).toHaveTextContent(/61 days ago/);
+    expect(hero).toHaveTextContent(/The Minter Admins banned you on .+ \(61 days ago\)/);
+    expect(hero).not.toHaveTextContent(/removed|kicked/);
     expect(hero).toHaveTextContent(/It's permanent\./);
     expect(hero).toHaveTextContent(/Minter Admins must lift the ban/);
     expect(hero).toHaveTextContent(/needs 8 approvals/);
@@ -699,10 +700,10 @@ describe('Home: former members', () => {
     const hero = screen.getByRole('region', { name: /ban from MINTER was lifted/ });
     expect(hero).toHaveTextContent(/The Minter Admins banned this account on /);
     expect(hero).toHaveTextContent(/The Minter Admins lifted it on /);
-    expect(hero).not.toHaveTextContent(/run out|removed/);
+    expect(hero).not.toHaveTextContent(/run out|removed|kicked/);
   });
 
-  it('says when a timed ban ended, not that they were removed', async () => {
+  it('says when a timed ban ended, not that they were kicked', async () => {
     let ended = 0;
     await renderPage(<HomePage />, {
       persona: 'banned',
@@ -717,7 +718,7 @@ describe('Home: former members', () => {
     await headline('Your ban from MINTER has ended');
     const hero = screen.getByRole('region', { name: /ban from MINTER has ended/ });
     expect(hero).toHaveTextContent(new RegExp(`The ban ended on ${formatDate(ended)} \\(`));
-    expect(hero).not.toHaveTextContent(/run out|removed/);
+    expect(hero).not.toHaveTextContent(/run out|removed|kicked/);
   });
 
   it('says a permanent ban that is no longer in force has ended, not run out', async () => {

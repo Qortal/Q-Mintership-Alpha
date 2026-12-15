@@ -21,7 +21,7 @@ describe('BulkDialog: what a screen reader hears', () => {
           feeTxType="GROUP_APPROVAL"
           items={[
             { key: 'a', label: 'Add to MINTER: Ada' },
-            { key: 'b', label: 'Remove from MINTER: Bo' },
+            { key: 'b', label: 'Kick from MINTER: Bo' },
           ]}
           confirmLabel="Continue to Hub"
           run={(r) => {
@@ -47,14 +47,14 @@ describe('BulkDialog: what a screen reader hears', () => {
       report(1, null, 'checking');
     });
     expect(live).toHaveTextContent('1. Add to MINTER: Ada: Sent ✓');
-    expect(live).toHaveTextContent('2. Remove from MINTER: Bo: Checking the latest state');
+    expect(live).toHaveTextContent('2. Kick from MINTER: Bo: Checking the latest state');
 
     const declined: WriteOutcome = { status: 'declined' };
     await act(async () => {
       report(1, declined);
       finish([sent, declined]);
     });
-    expect(live).toHaveTextContent('2. Remove from MINTER: Bo: Cancelled in Hub. Stopped here.');
+    expect(live).toHaveTextContent('2. Kick from MINTER: Bo: Cancelled in Hub. Stopped here.');
     expect(live).toHaveTextContent('1 of 2 sent.');
     expect(within(dialog).getByRole('status')).toBe(live);
     // role="status" is atomic by default: every new stage would read the last outcome again.

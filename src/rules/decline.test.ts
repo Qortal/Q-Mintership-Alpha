@@ -158,7 +158,7 @@ describe('waiting declines', () => {
       DECLINE_TITLE
     );
     expect(decisionTitle({ kind: 'kick', subject: me, creatorAddress: admin })).toBe(
-      'Remove from MINTER'
+      'Kick from MINTER'
     );
   });
 

@@ -290,7 +290,7 @@ describe('Minter Profile', () => {
     const standing = await status();
     expect(
       await within(standing).findByText(
-        /^Removed from MINTER on .* They keep their level and can be nominated again\.$/,
+        /^Kicked from MINTER on .* They keep their level and can be nominated again\.$/,
         {},
         T
       )
@@ -300,7 +300,7 @@ describe('Minter Profile', () => {
     const titles = within(timeline)
       .getAllByRole('listitem')
       .map((li) => li.querySelector('p')?.textContent);
-    expect(titles).toEqual(['Removed from MINTER', 'Approved for MINTER']);
+    expect(titles).toEqual(['Kicked from MINTER', 'Approved for MINTER']);
     expect(within(timeline).getByText(/Reason: “Kicked by Minter Admins”/)).toBeInTheDocument();
     // A level 5+ member can nominate them again.
     expect(
@@ -322,7 +322,7 @@ describe('Minter Profile', () => {
     });
     expect(
       await screen.findByText(
-        /^Removed from MINTER's join list on .+\. They can be nominated\.$/,
+        /^Kicked from MINTER's join list on .+\. They can be nominated\.$/,
         {},
         T
       )
@@ -343,7 +343,7 @@ describe('Minter Profile', () => {
       )
     ).toBeInTheDocument();
     expect(screen.queryByText('Former member')).toBeNull();
-    expect(screen.queryByText(/Removed from MINTER/)).toBeNull();
+    expect(screen.queryByText(/Kicked from MINTER/)).toBeNull();
     const timeline = await section('MINTER timeline');
     expect(await within(timeline).findByText('Join request declined')).toBeInTheDocument();
     expect(within(timeline).getByText('Asked to join MINTER')).toBeInTheDocument();
@@ -357,7 +357,7 @@ describe('Minter Profile', () => {
       await within(list).findByText('Join request declined', {}, { timeout: 4000 })
     ).toBeInTheDocument();
     expect(within(list).getByText('Proposed: Decline a join request')).toBeInTheDocument();
-    expect(within(list).queryByText(/Remove(d)? from MINTER/)).toBeNull();
+    expect(within(list).queryByText(/Kick(ed)? from MINTER/)).toBeNull();
     // One read of each kicked person's history.
     expect(fetchCallsFor(`/transactions/search?address=${DECLINED.address}`)).toHaveLength(1);
   });
@@ -430,7 +430,7 @@ describe('Minter Profile', () => {
         T
       )
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Removed from MINTER on/)).toBeNull();
+    expect(screen.queryByText(/Kicked from MINTER on/)).toBeNull();
   });
 
   it('offers no nomination for an account without a registered name, and says why', async () => {

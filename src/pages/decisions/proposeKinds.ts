@@ -39,7 +39,7 @@ export interface ProposeKindInfo {
 
 export const PROPOSE_KINDS: Record<ProposeKind, ProposeKindInfo> = {
   kick: {
-    label: 'Remove a member',
+    label: 'Kick a member',
     description: 'Out of MINTER. They keep their level.',
     action: 'KICK_FROM_GROUP',
     txType: 'GROUP_KICK',
@@ -52,7 +52,7 @@ export const PROPOSE_KINDS: Record<ProposeKind, ProposeKindInfo> = {
   },
   ban: {
     label: 'Ban an account',
-    description: 'Permanent, or up to 24 days. A ban also removes a member.',
+    description: 'Permanent, or up to 24 days. A ban also takes a member out of MINTER.',
     action: 'BAN_FROM_GROUP',
     txType: 'GROUP_BAN',
   },

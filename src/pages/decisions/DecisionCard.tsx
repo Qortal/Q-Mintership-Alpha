@@ -8,7 +8,7 @@
  * Reject, or "You rejected" with Approve, each "(confirming…)" until it is
  * in a block, and their own Considering. An admin change says what it does
  * to the target; a decision a waiting admin change would tip over carries a
- * "Target may drop to …" chip. An invite, a removal, a ban and a new
+ * "Target may drop to …" chip. An invite, a kick, a ban and a new
  * Minter Admin show the community's Yes and No beside Copy link, and offer
  * them to anyone who isn't a Minter Admin (nor the account it is about)
  * where the admins' buttons are. Its public comments sit behind a
@@ -210,7 +210,7 @@ export function DecisionCard(props: DecisionCardProps) {
     { enabled: COLLECTING_PHASES.has(d.phase), myAddress: canAct ? myAddress : null }
   );
   const collecting = COLLECTING_PHASES.has(d.phase);
-  // The community's votes on an invite's nominee, or on a removal, ban or new Minter
+  // The community's votes on an invite's nominee, or on a kick, ban or new Minter
   // Admin (from when it was proposed): read while it collects answers, cast (by anyone
   // who isn't a Minter Admin) while approvals can still count.
   const [node, setNode] = useState<HTMLElement | null>(null);

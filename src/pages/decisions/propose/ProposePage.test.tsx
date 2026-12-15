@@ -94,7 +94,7 @@ const rowOf = async (ul: HTMLElement, name: string) =>
   (await within(ul).findByRole('link', { name: `${name}: open their page` }, T)).closest(
     'li'
   ) as HTMLElement;
-/** The members' dropdown (Remove a member, Make a Minter Admin). */
+/** The members' dropdown (Kick a member, Make a Minter Admin). */
 const memberBox = () => screen.getByRole('combobox', { name: 'Member’s name or address' });
 const submitButton = (kind: ProposePageKind, name?: string) =>
   screen.getByRole('button', {
@@ -158,7 +158,7 @@ describe('The + Propose pages', () => {
   });
 });
 
-describe('Remove a member', () => {
+describe('Kick a member', () => {
   it('suggests MINTER members as you type: Minter Admins marked, a waiting removal crossed out', async () => {
     const u = user();
     await openPropose('kick');
@@ -176,12 +176,12 @@ describe('Remove a member', () => {
     expect(names[0]).toMatch(/Admin AMinter Admin · in MINTER since /);
     // You aren't offered, though your name holds it too.
     expect(names.some((n) => n?.includes('Avery Admin'))).toBe(false);
-    // Kai Target's removal already waits: crossed out, and not to be picked.
+    // Kai Target's kick already waits: crossed out, and not to be picked.
     await u.clear(box);
     await u.type(box, 'kai');
     const kai = await screen.findByRole('option', { name: /Kai Target/ }, T);
     expect(kai).toHaveAttribute('aria-disabled', 'true');
-    expect(kai).toHaveTextContent('A removal is waiting for approvals');
+    expect(kai).toHaveTextContent('A kick is waiting for approvals');
     // A member found by name.
     await u.clear(box);
     await u.type(box, 'leo');
@@ -303,7 +303,7 @@ describe('Remove a member', () => {
     expect(await screen.findByText('Nothing stops this proposal.', {}, T)).toBeVisible();
     await u.type(screen.getByRole('textbox', { name: 'Reason' }), 'Not minting');
     await u.click(submitButton('kick', 'Leo Learner'));
-    const hub = await screen.findByRole('dialog', { name: /Remove from MINTER: Leo Learner/ }, T);
+    const hub = await screen.findByRole('dialog', { name: /Kick from MINTER: Leo Learner/ }, T);
     await u.click(within(hub).getByRole('button', { name: 'Continue to Hub' }));
     expect(await within(hub).findByText('Step 1 done: proposed', {}, T)).toBeVisible();
     expect(within(hub).getByText(/You cancelled step 2 in Hub/)).toBeVisible();

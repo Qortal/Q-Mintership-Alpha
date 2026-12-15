@@ -110,7 +110,7 @@ function Item({
   );
 }
 
-/** "Remove from MINTER: Kai Target". */
+/** "Kick from MINTER: Kai Target". */
 function useDecisionTitle(facts: Pick<Decision, 'kind' | 'subject' | 'creatorAddress'>): {
   text: string;
   shown: ReactNode;

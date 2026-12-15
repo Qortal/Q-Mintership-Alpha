@@ -169,7 +169,7 @@ describe('Since your last visit: Minter Admins', () => {
     const region = await panel();
     const open = await within(region).findByRole(
       'link',
-      { name: 'Open: Remove from MINTER: Kai Target' },
+      { name: 'Open: Kick from MINTER: Kai Target' },
       T
     );
     expect(open.closest('li')).toHaveTextContent(

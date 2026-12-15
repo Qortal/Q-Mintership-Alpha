@@ -1,5 +1,5 @@
 /**
- * Community votes on proposals everyone may vote on: a removal, a ban and a
+ * Community votes on proposals everyone may vote on: a kick, a ban and a
  * new Minter Admin (not a declined join request, a lifted ban, an admin's
  * removal or a cancelled invite), as on nominations; and Decisions in the
  * navigation of anyone who isn't a Minter Admin while one is open.
@@ -43,11 +43,11 @@ function decode(data64: unknown): unknown {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-describe('votes on removals, bans and new Minter Admins', () => {
+describe('votes on kicks, bans and new Minter Admins', () => {
   it('shows who voted on each, from the same one shared search as nominations', async () => {
     const user = userEvent.setup();
     await openDecisions('nominator');
-    const kick = await card(/^Remove from MINTER, Kai Target/);
+    const kick = await card(/^Kick from MINTER, Kai Target/);
     const summary = await within(kick).findByRole(
       'button',
       { name: /^Community votes: 2 Yes, 1 No/ },
@@ -74,7 +74,7 @@ describe('votes on removals, bans and new Minter Admins', () => {
 
     await user.click(summary);
     const dialog = await screen.findByRole('dialog', { name: 'Community votes' });
-    expect(within(dialog).getByText('Remove from MINTER: Kai Target')).toBeVisible();
+    expect(within(dialog).getByText('Kick from MINTER: Kai Target')).toBeVisible();
     expect(within(dialog).getByRole('list', { name: 'Voted Yes: 2 people' })).toHaveTextContent(
       /Member 7.*Zoë Newcomer/
     );
@@ -100,9 +100,9 @@ describe('votes on removals, bans and new Minter Admins', () => {
       within(group).getByRole('button', { name: 'Vote Yes: Ban from MINTER: Ben Target' })
     ).toBeEnabled();
     expect(
-      await within(await card(/^Remove from MINTER, Kai Target/)).findByRole(
+      await within(await card(/^Kick from MINTER, Kai Target/)).findByRole(
         'group',
-        { name: /^Your vote on Remove from MINTER: Kai Target/ },
+        { name: /^Your vote on Kick from MINTER: Kai Target/ },
         T
       )
     ).toBeVisible();
@@ -167,7 +167,7 @@ describe('votes on removals, bans and new Minter Admins', () => {
 
   it('the account it is about sees the votes, with no buttons; Minter Admins answer on chain', async () => {
     await openDecisions('kickTarget');
-    const own = await card(/^Remove from MINTER, Kai Target/);
+    const own = await card(/^Kick from MINTER, Kai Target/);
     expect(
       await within(own).findByRole('button', { name: /^Community votes: 2 Yes, 1 No/ }, T)
     ).toBeVisible();

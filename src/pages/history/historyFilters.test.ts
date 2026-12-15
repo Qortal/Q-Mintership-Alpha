@@ -106,7 +106,7 @@ describe('History: type filters', () => {
       CTX
     );
     expect(events.map((e) => [e.title, historyType(e)])[0]).toEqual([
-      'Removed from MINTER',
+      'Kicked from MINTER',
       'removal',
     ]);
   });
@@ -120,7 +120,7 @@ describe('History: type filters', () => {
       'Join requests',
       'Joined MINTER',
       'Declined requests',
-      'Removals',
+      'Kicks',
       'Bans',
       'Left MINTER',
       'Bans lifted',

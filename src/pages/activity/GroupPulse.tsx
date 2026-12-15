@@ -55,7 +55,7 @@ function membersHint(data: ActivityData): string {
   const parts = [
     pulse.joinedKnown ? `${formatCount(pulse.joined)} joined` : '',
     pulse.leftKnown ? `${formatCount(pulse.left)} left` : '',
-    pulse.kicked ? `${formatCount(pulse.kicked)} removed` : '',
+    pulse.kicked ? `${formatCount(pulse.kicked)} kicked` : '',
     pulse.banned ? `${formatCount(pulse.banned)} banned` : '',
   ].filter(Boolean);
   return parts.length ? `${parts.join(', ')} ${windowWords(data.range.days)}` : '';

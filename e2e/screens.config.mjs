@@ -523,7 +523,7 @@ export default {
         await page.waitForTimeout(400);
       },
     },
-    // MINTER's members (Remove a member, Ban an account, Make a Minter Admin): a dropdown while
+    // MINTER's members (Kick a member, Ban an account, Make a Minter Admin): a dropdown while
     // typing, not a list (Simon, 2026-10-18); then one picked with its reason; a ban's length.
     {
       key: 'propose-remove-member',
@@ -1304,7 +1304,7 @@ export default {
       after: withPolls(async (page) => {
         await settle(page);
         // The note is read once its card nears the screen: bring the card there first.
-        const card = page.getByRole('article', { name: /^Remove from MINTER, Kai Target/ }).first();
+        const card = page.getByRole('article', { name: /^Kick from MINTER, Kai Target/ }).first();
         await card.waitFor({ timeout: 8000 });
         await card.evaluate((el) => el.scrollIntoView({ block: 'start' }));
         await card.getByText('For the Minter Admins only').waitFor({ timeout: 8000 });

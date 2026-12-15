@@ -216,7 +216,7 @@ describe('timeline wording', () => {
         'Not enough approvals in time. They can be nominated again.',
       ],
       ['Proposed: Ban from MINTER', 'rejected', 'Enough Minter Admins rejected it.'],
-      ['Proposed: Remove from MINTER', 'pending', null],
+      ['Proposed: Kick from MINTER', 'pending', null],
     ]);
     expect(events[0].atHeight).toBe(100 + 10_081);
     expect(events[2].reason).toBe('Inactive');
@@ -239,7 +239,7 @@ describe('timeline wording', () => {
     expect(events[0].becameMember).toBe(false);
   });
 
-  it('names removals, bans, admin changes and leaving', () => {
+  it('names kicks, bans, admin changes and leaving', () => {
     const rows = [
       tx('GROUP_INVITE', 10, { invitee: A, approvalStatus: 'NOT_REQUIRED' }),
       tx('JOIN_GROUP', 20, { creatorAddress: A, txGroupId: 0, approvalStatus: 'NOT_REQUIRED' }),
@@ -257,7 +257,7 @@ describe('timeline wording', () => {
       ['Banned from MINTER', 'Permanent', 'bad'],
       ['Ban lifted', null, 'good'],
       ['Banned from MINTER', 'For 3 days', 'bad'],
-      ['Removed from MINTER', null, 'bad'],
+      ['Kicked from MINTER', null, 'bad'],
       ['No longer a Minter Admin', null, 'bad'],
       ['Made a Minter Admin', null, 'good'],
       ['Joined MINTER', null, 'good'],
@@ -286,7 +286,7 @@ describe('timeline wording', () => {
       ['Asked to join MINTER', 'neutral', false],
       ['Join request declined', 'neutral', false],
       ['Asked to join MINTER', 'neutral', false],
-      ['Removed from MINTER', 'bad', true],
+      ['Kicked from MINTER', 'bad', true],
       ['Joined MINTER', 'good', false],
       ['Approved for MINTER', 'good', false],
     ]);
@@ -313,7 +313,7 @@ describe('timeline wording', () => {
     expect(buildTimeline(rows, CTX).map((e) => e.title)).toEqual([
       'Join request declined',
       'Asked to join MINTER',
-      'Removed from MINTER',
+      'Kicked from MINTER',
       'Approved for MINTER',
     ]);
   });
@@ -335,7 +335,7 @@ describe('timeline wording', () => {
     const titleOf = (rows: TxRow[], who: string) =>
       buildTimeline(rows, CTX).find((e) => e.subject === who && e.kind === 'kick')?.title;
     expect(titleOf([declined], A)).toBe('Join request declined');
-    expect(titleOf([asked, removed], B)).toBe('Removed from MINTER');
+    expect(titleOf([asked, removed], B)).toBe('Kicked from MINTER');
   });
 
   it('leaves out approvals, other groups and duplicates', () => {
@@ -364,7 +364,7 @@ describe('timeline wording', () => {
     expect(memberSince(events, A)).toBe(joined?.at);
     expect(eventsAbout(events, A)).toHaveLength(5);
     expect(proposalsBy(events, A).map((e) => e.title)).toEqual([
-      'Proposed: Remove from MINTER',
+      'Proposed: Kick from MINTER',
       'Approved for MINTER',
     ]);
   });
@@ -400,7 +400,7 @@ describe('timeline from the mock node', () => {
       ADDR.kicked
     );
     expect(events.map((e) => [e.title, e.reason])).toEqual([
-      ['Removed from MINTER', 'Kicked by Minter Admins'],
+      ['Kicked from MINTER', 'Kicked by Minter Admins'],
       ['Approved for MINTER', null],
     ]);
   });
@@ -425,7 +425,7 @@ describe('timeline from the mock node', () => {
     const second = await loadHistoryWindow(anchor, 1);
     expect(second.endHeight).toBe(first.startHeight - 1);
     expect(buildTimeline(second.rows, CTX).find((e) => e.subject === ADDR.kicked)?.title).toBe(
-      'Removed from MINTER'
+      'Kicked from MINTER'
     );
 
     for (const path of fetchCallsFor('/transactions/search')) {

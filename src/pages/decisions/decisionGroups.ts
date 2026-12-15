@@ -2,7 +2,7 @@
  * Decisions by type, for "By type" on the Decisions page: each kind of
  * change in a section of its own, named as its cards are, in a fixed order
  * (new minters first), each keeping the queue's order (most urgent first).
- * A kick that declines a join request is its own type; removals and bans
+ * A kick that declines a join request is its own type; kicks and bans
  * share one; making, removing, becoming a Minter Admin and stepping down
  * share another. Pure, so the order and the names are pinned by tests.
  */
@@ -14,7 +14,7 @@ export type DecisionGroup =
 export const DECISION_GROUPS: ReadonlyArray<{ key: DecisionGroup; label: string }> = [
   { key: 'invite', label: 'Add to MINTER' },
   { key: 'decline', label: 'Decline a join request' },
-  { key: 'removal', label: 'Remove or ban' },
+  { key: 'removal', label: 'Kick or ban' },
   { key: 'liftBan', label: 'Lift a ban' },
   { key: 'cancelInvite', label: 'Cancel an approved invite' },
   { key: 'admins', label: 'Minter Admin changes' },

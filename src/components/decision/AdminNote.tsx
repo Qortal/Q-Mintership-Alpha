@@ -64,7 +64,7 @@ export function AdminNote({
   target: NoteTarget | null;
   /** The card is near the screen: only then is anything read. */
   near: boolean;
-  /** What the note is on, for its dialog: "Remove a member: Kai Target". */
+  /** What the note is on, for its dialog: "Kick from MINTER: Kai Target". */
   label: string;
   /** Its writer may add one (the decision or nomination is still open). */
   addable?: boolean;

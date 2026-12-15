@@ -594,7 +594,7 @@ function groupTx(c: Ctx): Built {
     }
     case 'GROUP_KICK':
       return {
-        pieces: act(c, verb(c, 'removed ', 'remove '), obj(c, tx.member), ' from ', g),
+        pieces: act(c, verb(c, 'kicked ', 'kick '), obj(c, tx.member), ' from ', g),
         fields: [...groupFields(c, 'Member', tx.member), field('Reason', str(tx.reason))],
         others: [tx.member],
       };

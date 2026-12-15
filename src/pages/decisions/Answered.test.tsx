@@ -59,7 +59,7 @@ async function openQueue() {
 }
 
 const card = (name: RegExp) => screen.getByRole('article', { name });
-const KICK = /^Remove from MINTER, Kai Target/;
+const KICK = /^Kick from MINTER, Kai Target/;
 const BAN = /^Ban from MINTER, Ben Target/;
 
 describe('Rejected decisions stay out of the waiting lists', () => {

@@ -8,7 +8,7 @@
  *
  * - The Minter Admins who can sign (Remove a Minter Admin).
  *
- * MINTER's 600+ members aren't listed: Remove a member, Ban an account and
+ * MINTER's 600+ members aren't listed: Kick a member, Ban an account and
  * Make a Minter Admin pick them with a dropdown while typing (MemberSearch.tsx).
  * - The bans in force (Lift a ban).
  * - The stored approved invites (Cancel an approved invite): the unused ones

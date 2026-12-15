@@ -41,9 +41,9 @@ export const HUB_DIALOGS: Record<string, HubDialogText> = {
     check: ['The group’s name.', 'The fee.'],
   },
   KICK_FROM_GROUP: {
-    hubAsks: 'Hub asks you to allow removing this member from MINTER.',
+    hubAsks: 'Hub asks you to allow kicking this member from MINTER.',
     check: ['The member.', 'The group is MINTER.', 'The fee.'],
-    notes: ['This only proposes the removal. It happens if enough Minter Admins approve.'],
+    notes: ['This only proposes the kick. It happens if enough Minter Admins approve.'],
   },
   BAN_FROM_GROUP: {
     hubAsks: 'Hub asks you to allow banning this account from MINTER.',

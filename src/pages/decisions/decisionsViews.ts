@@ -33,7 +33,9 @@ export function parseDecisionsView(value: string | null): DecisionsView | null {
  * Ban, Cancel invite, Clean invites, Ask MA's"): a tab each, after
  * Nominations, shown while something of that kind is open. `?show=<kind>`.
  * Clean invites went when the stale invites became Cancel an approved
- * invite's list (Simon, 2026-10-18).
+ * invite's list (Simon, 2026-10-18). Removals are Kicks, as Core names them
+ * (Simon, 2026-12-15); their key stays `removals`, so older links still open
+ * the tab.
  */
 export type DecisionsKind =
   | 'removals'
@@ -46,7 +48,7 @@ export type DecisionsKind =
   | 'askAdmins';
 
 export const DECISIONS_KINDS: ReadonlyArray<{ key: DecisionsKind; label: string }> = [
-  { key: 'removals', label: 'Removals' },
+  { key: 'removals', label: 'Kicks' },
   { key: 'declines', label: 'Declines' },
   { key: 'bans', label: 'Bans' },
   { key: 'newAdmins', label: 'New MAs' },

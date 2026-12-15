@@ -242,7 +242,7 @@ describe('The + Propose pages by keyboard', () => {
     await screen.findByText('Nothing stops this proposal.', {}, T);
     await u.type(screen.getByRole('textbox', { name: 'Reason' }), 'Spam in the chat.');
     const submit = screen.getByRole('button', { name: SUBMIT_LABEL.kick.named('Leo Learner') });
-    const hub = await checkDialogByKeyboard(u, submit, /^Remove from MINTER: Leo Learner/, {
+    const hub = await checkDialogByKeyboard(u, submit, /^Kick from MINTER: Leo Learner/, {
       reach: ['Back to the form', 'Continue to Hub'],
     });
     expect(hub).toBeTruthy();
@@ -250,7 +250,7 @@ describe('The + Propose pages by keyboard', () => {
     // Through Hub (the mock declines it) to the result, then Close: back on the button.
     submit.focus();
     await u.keyboard('{Enter}');
-    const step = await screen.findByRole('dialog', { name: /^Remove from MINTER: / }, T);
+    const step = await screen.findByRole('dialog', { name: /^Kick from MINTER: / }, T);
     await u.click(within(step).getByRole('button', { name: 'Continue to Hub' }));
     await within(step).findByText('Cancelled in Hub. Nothing was sent.', {}, T);
     expect(within(step).getByRole('button', { name: 'Back to the form' })).toHaveFocus();

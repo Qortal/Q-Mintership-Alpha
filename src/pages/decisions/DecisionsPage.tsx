@@ -29,7 +29,7 @@
  * nomination is; the stale invites are Cancel an approved invite's list
  * now). Doing nothing lets a decision expire. Everyone else follows
  * along, comments, and votes Yes or No (advisory, a QDN record) on
- * nominations, removals, bans and new Minter Admins, as on Nominations.
+ * nominations, kicks, bans and new Minter Admins, as on Nominations.
  *
  * The target moves with the admin count (rules/targetShift.ts): an admin
  * change says what it would do to every waiting decision, a decision it
@@ -647,7 +647,7 @@ function DecisionsQueue() {
                 <Alert severity="info" role="note">
                   Only Minter Admins approve or reject decisions. Here you can follow each one: who
                   proposed it, who has approved or rejected it, and how long is left. Each needs{' '}
-                  {needed} Minter Admin approvals. On a nomination, a removal, a ban or a new Minter
+                  {needed} Minter Admin approvals. On a nomination, a kick, a ban or a new Minter
                   Admin you can vote Yes or No and comment, so the Minter Admins see how the
                   community feels.
                 </Alert>

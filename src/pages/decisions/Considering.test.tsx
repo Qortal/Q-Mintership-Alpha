@@ -57,7 +57,7 @@ describe('Considering on the Decisions page', () => {
     expect(searches.every((p) => /limit=100/.test(p))).toBe(true);
   });
 
-  it('an admin marks a decision as considering: the fee first, then Considering (publishing…)', async () => {
+  it('an admin marks a decision as considering: the fee first, then Considering, publishing…', async () => {
     const u = user();
     const { world } = await openDecisions('admin');
     const pending = world.pending.find(
@@ -82,8 +82,10 @@ describe('Considering on the Decisions page', () => {
     });
     await u.click(within(dialog).getByRole('button', { name: 'Done' }));
     const after = await screen.findByRole('article', { name: /Add to MINTER, bob\+builder/ });
-    expect(await within(after).findByText('Considering (publishing…)')).toBeInTheDocument();
-    expect(within(after).getByRole('button', { name: /^No longer considering: / })).toBeDisabled();
+    // The Considering column's heading, filled now, says so until QDN has it.
+    const heading = await within(after).findByRole('button', { name: /^No longer considering: / });
+    expect(heading).toHaveTextContent('publishing…');
+    expect(heading).toBeDisabled();
   }, 20_000);
 
   it('an admin who is considering can say they no longer are', async () => {
@@ -227,7 +229,9 @@ describe('Considering again after a rejection', () => {
     });
     await u.click(within(dialog).getByRole('button', { name: 'Done' }));
     const after = await screen.findByRole('article', { name: KICK });
-    expect(await within(after).findByText('Considering (publishing…)')).toBeInTheDocument();
+    expect(
+      await within(after).findByRole('button', { name: /^No longer considering: / })
+    ).toHaveTextContent('publishing…');
   }, 20_000);
 
   it('a record from before the rejection stays hidden; one from after shows', async () => {
@@ -250,7 +254,7 @@ describe('Considering again after a rejection', () => {
     expect(await within(kick).findByRole('list', { name: /^Considering: / }, T)).toHaveTextContent(
       'Avery Admin'
     );
-    // The column's heading, and the admin's own chip.
+    // The column's heading (for screen readers), and the same heading as the admin's button.
     expect(within(kick).getAllByText('Considering')).toHaveLength(2);
     expect(within(kick).getByRole('button', { name: /^No longer considering: / })).toBeVisible();
     expect(within(kick).getByRole('button', { name: /^Approve: / })).toBeVisible();

@@ -2,11 +2,12 @@
  * One Minter Admin poll: the question and its details, who asked (and who
  * shared it, when the viewer reads a share's copy), when it ends, who voted
  * each of its answers in columns (as a decision's answers: Yes, No and
- * Neutral unless the asker gave their own, each green, red or neutral), the
- * viewer's own vote with the
- * buttons to vote or change it (each one Hub step), "Share with N Minter
- * Admins added since", Copy link and the encrypted comments. Advisory only:
- * there is no pass or fail.
+ * Neutral unless the asker gave their own, two to six, each green, red or
+ * neutral), the viewer's own vote, "Share with N Minter Admins added
+ * since", Copy link and the encrypted comments. While it is open, each
+ * column's heading is the button to vote that answer or change to it (each
+ * one Hub step; the viewer's own answer stays a heading), as a decision's
+ * Approve and Reject are. Advisory only: there is no pass or fail.
  */
 import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 import { Box, Button, Chip, Typography } from '@mui/material';
@@ -19,7 +20,11 @@ import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import RemoveCircleOutlineOutlinedIcon from '@mui/icons-material/RemoveCircleOutlineOutlined';
 import { CopyLinkButton } from '../../components/common/CopyLinkButton';
 import { PersonInline } from '../../components/common/Person';
-import { PeopleColumns, type ColumnTone } from '../../components/decision/AnswerColumns';
+import {
+  PeopleColumns,
+  type ColumnAction,
+  type ColumnTone,
+} from '../../components/decision/AnswerColumns';
 import { Card, ToneChip } from '../../components/common/Section';
 import { ListSkeleton } from '../../components/common/states';
 import { ExpandChevron } from '../../components/common/ExpandChevron';
@@ -96,6 +101,13 @@ export function AdminPollCard({
   const closing = voteClosing(view, now);
   // Votes and shares are published under a name: without one, say so instead.
   const nameless = !author.name;
+  const voting = view.open && !view.publishing && !closing && !nameless;
+  const myRow =
+    Boolean(mine.label) ||
+    !view.open ||
+    (closing && !view.publishing) ||
+    (nameless && (view.open || view.missing.length > 0) && !view.publishing) ||
+    mine.failed;
 
   return (
     <Card
@@ -154,7 +166,18 @@ export function AdminPollCard({
         </span>
       </Typography>
 
-      <VoteColumns view={view} />
+      <VoteColumns
+        view={view}
+        voting={
+          voting
+            ? {
+                current: mine.vote,
+                sending: mine.sending ? (pendingVote?.vote ?? null) : null,
+                onVote: (vote) => onVote(view, vote),
+              }
+            : null
+        }
+      />
       {view.unread.length ? (
         <Typography variant="body2" color="text.secondary">
           {unreadText(view.unread.length)}
@@ -181,39 +204,33 @@ export function AdminPollCard({
         {ADVISORY}
       </Typography>
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-        {mine.label ? (
-          <DoneChip label={mine.label} settled={mine.settled} />
-        ) : !view.open ? (
-          <Typography variant="body2" color="text.secondary">
-            {view.myLate ? MY_LATE_TEXT : 'You didn’t vote.'}
-          </Typography>
-        ) : null}
-        {closing && !view.publishing ? (
-          <Typography variant="body2" color="text.secondary" sx={{ flexBasis: '100%' }}>
-            {CLOSING_TEXT}
-          </Typography>
-        ) : nameless && (view.open || view.missing.length) && !view.publishing ? (
-          <NeedsName
-            address={author.address}
-            title="Voting and sharing need a registered name"
-            text="Votes and shared copies are published on QDN under a name, so the Minter Admins can see whose they are."
-          />
-        ) : view.open && !view.publishing ? (
-          <VoteButtons
-            question={poll.question}
-            answers={pollAnswers(poll)}
-            current={mine.vote}
-            sending={mine.sending}
-            onVote={(vote) => onVote(view, vote)}
-          />
-        ) : null}
-        {mine.failed ? (
-          <Typography variant="body2" sx={{ flexBasis: '100%' }}>
-            Your last vote hasn’t shown up yet. Wait a minute before voting again.
-          </Typography>
-        ) : null}
-      </Box>
+      {myRow ? (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+          {mine.label ? (
+            <DoneChip label={mine.label} settled={mine.settled} />
+          ) : !view.open ? (
+            <Typography variant="body2" color="text.secondary">
+              {view.myLate ? MY_LATE_TEXT : 'You didn’t vote.'}
+            </Typography>
+          ) : null}
+          {closing && !view.publishing ? (
+            <Typography variant="body2" color="text.secondary" sx={{ flexBasis: '100%' }}>
+              {CLOSING_TEXT}
+            </Typography>
+          ) : nameless && (view.open || view.missing.length) && !view.publishing ? (
+            <NeedsName
+              address={author.address}
+              title="Voting and sharing need a registered name"
+              text="Votes and shared copies are published on QDN under a name, so the Minter Admins can see whose they are."
+            />
+          ) : null}
+          {mine.failed ? (
+            <Typography variant="body2" sx={{ flexBasis: '100%' }}>
+              Your last vote hasn’t shown up yet. Wait a minute before voting again.
+            </Typography>
+          ) : null}
+        </Box>
+      ) : null}
 
       {view.missing.length && !view.publishing && !nameless ? (
         <Box>
@@ -267,8 +284,38 @@ const TONE_ICON: Record<AnswerTone, ReactNode> = {
   neutral: <RemoveCircleOutlineOutlinedIcon aria-hidden />,
 };
 
-/** Its answers side by side, each with its count and who voted it (as on decisions). */
-function VoteColumns({ view }: { view: ShownPoll }) {
+/** The viewer's voting, in the columns' headings. */
+interface Voting {
+  /** Their counted vote (or the one confirming): that column stays a heading. */
+  current: PollVote | null;
+  /** The answer Hub is sending now: every heading waits, this one says so. */
+  sending: PollVote | null;
+  onVote: (vote: PollVote) => void;
+}
+
+/**
+ * Its answers side by side, each with its count and who voted it (as on
+ * decisions); while the viewer can vote, each heading is the button for it.
+ */
+function VoteColumns({ view, voting }: { view: ShownPoll; voting: Voting | null }) {
+  const { question } = view.poll;
+  const action = (a: PollAnswer): ColumnAction | null => {
+    if (!voting || a.id === voting.current) return null;
+    const verb = voting.current ? 'Change your vote to' : 'Vote';
+    // While Hub's dialog is up for one answer, none of the others can start.
+    if (voting.sending)
+      return {
+        text: a.label,
+        label: `${verb} ${a.label}: ${question}`,
+        disabled: true,
+        note: a.id === voting.sending ? 'voting…' : undefined,
+      };
+    return {
+      text: a.label,
+      label: `${verb} ${a.label}: ${question}`,
+      onClick: () => voting.onVote(a.id),
+    };
+  };
   return (
     <PeopleColumns
       columns={pollAnswers(view.poll).map((a) => ({
@@ -282,50 +329,9 @@ function VoteColumns({ view }: { view: ShownPoll }) {
           .map((x) => ({ address: x.address, name: x.name })),
         count: view.counts[a.id] ?? 0,
         emptyText: view.open ? 'No one yet' : 'No one',
+        action: action(a),
       }))}
     />
-  );
-}
-
-function VoteButtons({
-  question,
-  answers,
-  current,
-  sending,
-  onVote,
-}: {
-  question: string;
-  answers: readonly PollAnswer[];
-  current: PollVote | null;
-  sending: boolean;
-  onVote: (vote: PollVote) => void;
-}) {
-  if (sending)
-    return (
-      <Button variant="contained" disabled sx={{ minHeight: 44 }}>
-        Voting…
-      </Button>
-    );
-  const options = answers.filter((a) => a.id !== current);
-  return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, ml: 'auto' }}>
-      {current ? (
-        <Typography variant="body2" color="text.secondary">
-          Change your vote:
-        </Typography>
-      ) : null}
-      {options.map((a) => (
-        <Button
-          key={a.id}
-          variant="outlined"
-          onClick={() => onVote(a.id)}
-          aria-label={`${current ? 'Change your vote to' : 'Vote'} ${a.label}: ${question}`}
-          sx={{ minHeight: 44, minWidth: 88 }}
-        >
-          {a.label}
-        </Button>
-      ))}
-    </Box>
   );
 }
 

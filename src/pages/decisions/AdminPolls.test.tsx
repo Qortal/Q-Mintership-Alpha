@@ -378,11 +378,13 @@ describe('voting', () => {
     await u.click(within(dialog).getByRole('button', { name: 'Done' }));
     const after = await pollCard(OPEN_Q);
     expect(await within(after).findByText('You voted Yes ✓ (confirming…)', {}, T)).toBeVisible();
-    expect(within(after).getByText('Change your vote:')).toBeVisible();
+    // The other answers' headings are the buttons to change to; Yes's is a heading again.
     expect(
       within(after).getByRole('button', { name: `Change your vote to No: ${OPEN_Q}` })
     ).toBeVisible();
     expect(within(after).queryByRole('button', { name: `Vote Yes: ${OPEN_Q}` })).toBeNull();
+    expect(within(after).queryByRole('button', { name: /^Change your vote to Yes: / })).toBeNull();
+    expect(within(after).getByRole('group', { name: /^Yes/ })).toBeInTheDocument();
     // Focus went back to the card.
     await waitFor(() => expect(after).toHaveFocus(), T);
   });

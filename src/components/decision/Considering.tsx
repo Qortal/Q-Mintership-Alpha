@@ -1,6 +1,7 @@
 /**
  * Considering ("I've looked at this, not sure yet") on the cards: the
- * admin's own button (who is considering shows in AnswerColumns). It
+ * admin's own button (who is considering shows in AnswerColumns; on a
+ * decision card the button is that column's heading). It
  * changes nothing on chain: a small QDN record under the admin's name, 0.01
  * QORT per update, stated before Hub opens. The dialog that publishes it is
  * ConsideringDialog.tsx, apart so these light parts don't bring the write

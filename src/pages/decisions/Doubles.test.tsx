@@ -122,23 +122,19 @@ describe('Doubles on the Decisions page', () => {
     ).toHaveAttribute('href', `/decisions/${doubles.duplicate.older}`);
   });
 
-  it('keeps Sign and Reject secondary on a double (Reject only on a removal), with no Considering', async () => {
+  it('offers Approve and Reject on a double (Reject only on a removal), with no Considering', async () => {
     await openQueue();
     const already = card(ALREADY);
-    expect(within(already).getByRole('button', { name: /^Approve: / })).toHaveClass(
-      'MuiButton-outlined'
-    );
+    expect(within(already).getByRole('button', { name: /^Approve: / })).toBeVisible();
     expect(within(already).getByRole('button', { name: /^Reject: / })).toBeVisible();
     expect(within(already).queryByRole('button', { name: /^Considering: / })).toBeNull();
     // A removal that is a double offers Reject only.
     const notAdmin = card(NOT_ADMIN);
     expect(within(notAdmin).queryByRole('button', { name: /^Approve: / })).toBeNull();
     expect(within(notAdmin).getByRole('button', { name: /^Reject: / })).toBeVisible();
-    // A real decision keeps its main Sign, and Considering.
+    // A real decision offers Considering too.
     const real = card(/Add to MINTER, bob\+builder/);
-    expect(within(real).getByRole('button', { name: /^Approve: / })).toHaveClass(
-      'MuiButton-contained'
-    );
+    expect(within(real).getByRole('button', { name: /^Approve: / })).toBeVisible();
     expect(
       await within(real).findByRole('button', { name: /^Considering: / }, T)
     ).toBeInTheDocument();

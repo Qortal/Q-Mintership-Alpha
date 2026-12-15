@@ -311,19 +311,34 @@ describe('Decisions: other transactions waiting for Minter Admins', () => {
 });
 
 describe('Decisions: focus after a dialog', () => {
-  it('returns to the decision card when its Sign button was replaced meanwhile', async () => {
+  it('returns to the decision card when its Approve button is gone (approved meanwhile)', async () => {
     const u = user();
     await openPage('admin');
-    const signing = card(/bob\+builder/);
-    await u.click(within(signing).getByRole('button', { name: /^Approve: / }));
+    mockQortalRequest('SIGN_TRANSACTION', () => ({ type: 'GROUP_APPROVAL', signature: 'A1' }));
+    await u.click(within(card(/bob\+builder/)).getByRole('button', { name: /^Approve: / }));
     const dialog = await screen.findByRole('dialog', { name: 'Approve this decision' });
-    // The mock world declines it in Hub; meanwhile the card's Sign button was swapped.
+    await u.click(within(dialog).getByRole('button', { name: 'Continue to Hub' }));
+    expect(await within(dialog).findByText('Approved', {}, T)).toBeInTheDocument();
+    await u.click(within(dialog).getByRole('button', { name: 'Done' }));
+    // Approved's heading is a heading again, not a button: focus goes to the card.
+    await waitFor(() => expect(card(/bob\+builder/)).toHaveFocus(), T);
+    expect(within(card(/bob\+builder/)).queryByRole('button', { name: /^Approve: / })).toBeNull();
+  }, 20_000);
+
+  it('returns to the Approve heading after a cancel in Hub: it waited there, disabled', async () => {
+    const u = user();
+    await openPage('admin');
+    const button = within(card(/bob\+builder/)).getByRole('button', { name: /^Approve: / });
+    await u.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Approve this decision' });
+    // The mock world declines it in Hub.
     await u.click(within(dialog).getByRole('button', { name: 'Continue to Hub' }));
     expect(
       await within(dialog).findByText('Cancelled in Hub. Nothing was sent.', {}, T)
     ).toBeVisible();
     await u.click(within(dialog).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(card(/bob\+builder/)).toHaveFocus(), T);
+    await waitFor(() => expect(button).toHaveFocus(), T);
+    expect(button).toBeEnabled();
   }, 20_000);
 
   it('returns to the button that opened it when it is still there', async () => {

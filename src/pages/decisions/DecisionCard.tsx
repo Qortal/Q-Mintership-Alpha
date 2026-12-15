@@ -44,8 +44,10 @@ import {
   type ColumnAction,
 } from '../../components/decision/AnswerColumns';
 import { tallyPeople } from '../../components/decision/answerPeople';
-import type { ConsideringRequest } from '../../components/decision/Considering';
-import { consideringColumnAction } from '../../components/decision/consideringAction';
+import {
+  consideringColumnAction,
+  type ConsideringRequest,
+} from '../../components/decision/considering';
 import { answerBadges, withCommunityBadges } from '../../components/comments/answerBadges';
 import { CommunitySummary, CommunityVoteControls } from '../../components/community/CommunityVotes';
 import { useCommunityVoter, useCommunityVotes } from '../../hooks/useCommunityVotes';

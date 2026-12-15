@@ -10,7 +10,7 @@ import { NOTE_MAX } from '../../data/records';
 import { publishConsidering } from '../../writes/flows';
 import type { Signer } from '../../writes/runner';
 import { HubStepDialog } from '../common/HubStepDialog';
-import type { ConsideringRequest } from './Considering';
+import type { ConsideringRequest } from './considering';
 import { withMarkedName } from '../common/markedText';
 
 /** Publish Considering (with an optional note), or "No longer considering". */

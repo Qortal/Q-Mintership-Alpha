@@ -68,9 +68,10 @@ import { useBottomNavShown } from '../../components/layout/useBottomNav';
 import { BOTTOM_BAR_VAR, usePublishOverlay } from '../../hooks/useOverlayPadding';
 import { DoneChip } from '../../components/decision/DecisionParts';
 import {
-  ConsideringControls,
+  consideringColumnAction,
   type ConsideringRequest,
-} from '../../components/decision/Considering';
+} from '../../components/decision/considering';
+import type { ColumnAction } from '../../components/decision/AnswerColumns';
 import { ConsideringDialog } from '../../components/decision/ConsideringDialog';
 import { useConsideringFor } from '../../hooks/useConsidering';
 import { useChangedSinceMount } from '../../hooks/useChangedSinceMount';
@@ -791,27 +792,14 @@ function DecisionsQueue() {
                     </Typography>
                   ) : null}
                   {waiting.map((n) => (
-                    <NominationCard
+                    <WaitingNominationCard
                       key={n.nominee}
                       nomination={n}
                       now={data.now}
-                      compact
-                      comments
-                      actions={
-                        isAdmin ? (
-                          <>
-                            <WaitingConsidering
-                              nomination={n}
-                              myAddress={signer?.address ?? null}
-                              onConsider={setConsiderRequest}
-                            />
-                            <FirstSignatureAction
-                              nomination={n}
-                              onStart={() => setFirstTarget(n)}
-                            />
-                          </>
-                        ) : null
-                      }
+                      admin={isAdmin}
+                      myAddress={signer?.address ?? null}
+                      onConsider={setConsiderRequest}
+                      onFirst={() => setFirstTarget(n)}
                     />
                   ))}
                 </Section>
@@ -1097,60 +1085,73 @@ function SelectionBar({
   );
 }
 
-/** An admin's Considering on a nomination still waiting for its first signature. */
-function WaitingConsidering({
+/**
+ * A nomination still waiting for its first approval. A Minter Admin answers
+ * in its columns' headings, as on a decision: First approval is Approved's
+ * (it puts the invite on chain with their approval), and their own
+ * Considering is Considering's. Once the first approval is on its way,
+ * "On chain ✓ (confirming…)" takes its place under the columns.
+ */
+function WaitingNominationCard({
   nomination: n,
+  now,
+  admin,
   myAddress,
   onConsider,
+  onFirst,
 }: {
   nomination: Nomination;
+  now: ChainNow;
+  admin: boolean;
   myAddress: string | null;
   onConsider: (request: ConsideringRequest) => void;
+  onFirst: () => void;
 }) {
   const { mine, publishTarget } = useConsideringFor(
     { nomineeAddress: n.nominee, since: n.publishedAt },
     null,
-    { myAddress }
+    { enabled: admin, myAddress }
   );
-  if (!mine || !publishTarget) return null;
-  const name = displayName(n.nomineeName, n.nominee);
-  const label = `Nomination of ${name}`;
-  return (
-    <ConsideringControls
-      mine={mine}
-      label={label}
-      canStart
-      onSet={() => onConsider({ target: publishTarget, mode: 'set', label, name, nominee: true })}
-      onClear={() =>
-        onConsider({ target: publishTarget, mode: 'clear', label, name, nominee: true })
-      }
-    />
-  );
-}
-
-function FirstSignatureAction({
-  nomination: n,
-  onStart,
-}: {
-  nomination: Nomination;
-  onStart: () => void;
-}) {
   const writes = useAtomValue(pendingWritesAtom);
   const pending = writes[writeKeys.invite(n.nominee)];
+  const confirming = pending?.status === 'confirming';
   // The chip pops in when it takes the button's place, not when the page opens with it.
-  const pop = useChangedSinceMount(pending?.status === 'confirming');
-  if (pending?.status === 'confirming')
-    return <DoneChip label="On chain ✓ (confirming…)" settled={false} pop={pop} />;
+  const pop = useChangedSinceMount(confirming);
+  const name = displayName(n.nomineeName, n.nominee);
+  const label = `Nomination of ${name}`;
+  const consider = (mode: ConsideringRequest['mode']) =>
+    publishTarget && onConsider({ target: publishTarget, mode, label, name, nominee: true });
+  const first: ColumnAction | null =
+    admin && !confirming
+      ? {
+          text: 'First approval',
+          label: `First approval: ${name}`,
+          onClick: onFirst,
+          disabled: pending?.status === 'sending',
+        }
+      : null;
+  const considering =
+    admin && publishTarget
+      ? consideringColumnAction(mine, {
+          label,
+          canStart: true,
+          onSet: () => consider('set'),
+          onClear: () => consider('clear'),
+        })
+      : null;
   return (
-    <Button
-      variant="contained"
-      onClick={onStart}
-      disabled={pending?.status === 'sending'}
-      aria-label={`First approval: ${displayName(n.nomineeName, n.nominee)}`}
-      sx={{ minHeight: 44 }}
-    >
-      First approval
-    </Button>
+    <NominationCard
+      nomination={n}
+      now={now}
+      compact
+      comments
+      columnActions={admin ? { approved: first, considering } : undefined}
+      actions={
+        admin && confirming ? (
+          <DoneChip label="On chain ✓ (confirming…)" settled={false} pop={pop} />
+        ) : null
+      }
+    />
   );
 }
 

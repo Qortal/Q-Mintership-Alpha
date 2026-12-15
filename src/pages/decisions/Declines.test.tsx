@@ -37,7 +37,7 @@ function openDecision(pick: (made: ReturnType<typeof addDecline>) => string) {
 }
 
 describe('Declines in Decisions', () => {
-  it('titles a waiting decline on its card and in Approve several; a member’s removal keeps its title', async () => {
+  it('titles a waiting decline on its card and in Approve several; a member’s kick keeps its title', async () => {
     const user = userEvent.setup();
     await renderPage(<DecisionsPage />, {
       persona: 'admin',
@@ -50,9 +50,7 @@ describe('Declines in Decisions', () => {
     expect(
       within(card).getByRole('button', { name: /^Approve: Decline a join request/ })
     ).toBeVisible();
-    expect(
-      screen.getByRole('article', { name: 'Kick from MINTER, Kai Target' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Kick, Kai Target' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Approve several' }));
     await user.click(
@@ -78,7 +76,7 @@ describe('Declines in Decisions', () => {
     ).toBeInTheDocument();
     const card = await screen.findByRole('article', { name: /^Decline a join request/ }, T);
     expect(within(card).getByText('Approved', { selector: '.MuiChip-label' })).toBeVisible();
-    expect(screen.queryByText(/Kick from MINTER/)).toBeNull();
+    expect(screen.queryByText(/^Kick(:|$)/)).toBeNull();
   });
 });
 

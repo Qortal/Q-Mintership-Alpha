@@ -13,7 +13,7 @@ import type {
 } from '../../rules/targetShift';
 import { formatCount, plural } from '../../utils/format';
 
-/** A decision's label by its signature ("Kick from MINTER: Kai Target"). */
+/** A decision's label by its signature ("Kick: Kai Target"). */
 export type LabelOf = (signature: string) => string;
 
 /** "a and b", "a, b and c". */
@@ -62,7 +62,7 @@ export function scenarioLead(s: ShiftScenario, own = true): string {
   }
 }
 
-/** "Kick from MINTER: Kai Target (8 of 9)", with what changes for it. */
+/** "Kick: Kai Target (8 of 9)", with what changes for it. */
 export function effectLine(e: ShiftEffect, label: string): string {
   switch (e.effect) {
     case 'applies':

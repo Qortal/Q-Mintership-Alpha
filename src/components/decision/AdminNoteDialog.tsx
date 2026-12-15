@@ -21,7 +21,7 @@ import { HubStepDialog } from '../common/HubStepDialog';
 export interface AdminNoteRequest {
   /** The key it goes under (a decision's, or a nominee's address). */
   noteKey: string;
-  /** What it is on, for the title: "Kick from MINTER: Kai Target". */
+  /** What it is on, for the title: "Kick: Kai Target". */
   label: string;
   /** The note as it reads now (an edit). */
   text?: string;

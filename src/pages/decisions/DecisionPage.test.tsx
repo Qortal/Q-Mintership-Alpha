@@ -43,11 +43,9 @@ const pendingOf = (type: string) => (world: World) =>
 describe('A decision’s own page: still waiting', () => {
   it('shows the queue’s card with Sign to a Minter Admin, and a link to copy', async () => {
     await open('admin', pendingOf('GROUP_KICK'));
-    const card = await screen.findByRole('article', { name: 'Kick from MINTER, Kai Target' }, T);
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
     expect(within(card).getByText('Not minting for 6 months')).toBeVisible();
-    expect(
-      within(card).getByRole('button', { name: /^Approve: Kick from MINTER/ })
-    ).toBeVisible();
+    expect(within(card).getByRole('button', { name: /^Approve: Kick/ })).toBeVisible();
     // The header copies the link; the card on its own page doesn't repeat it.
     expect(screen.getByRole('button', { name: 'Copy a link to this decision' })).toBeVisible();
     expect(within(card).queryByRole('button', { name: /^Copy link/ })).toBeNull();
@@ -61,16 +59,14 @@ describe('A decision’s own page: still waiting', () => {
   it('offers what the queue offers a Minter Admin: Reject and Considering, each with its dialog', async () => {
     const user = (await import('@testing-library/user-event')).default.setup();
     await open('admin', pendingOf('GROUP_KICK'));
-    const card = await screen.findByRole('article', { name: 'Kick from MINTER, Kai Target' }, T);
-    await user.click(within(card).getByRole('button', { name: /^Reject: Kick from MINTER/ }));
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
+    await user.click(within(card).getByRole('button', { name: /^Reject: Kick/ }));
     const reject = await screen.findByRole('dialog', {}, T);
     expect(reject).toHaveTextContent(/rejection/i);
     await user.click(within(reject).getByRole('button', { name: 'Not now' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // Considering, as on the queue's card.
-    await user.click(
-      await within(card).findByRole('button', { name: /^Considering: Kick from MINTER/ }, T)
-    );
+    await user.click(await within(card).findByRole('button', { name: /^Considering: Kick/ }, T));
     expect(await screen.findByRole('dialog', { name: 'Mark as considering' }, T)).toBeVisible();
   });
 
@@ -84,7 +80,7 @@ describe('A decision’s own page: still waiting', () => {
         body: { v: 1, pendingSignature: kick.signature },
       });
     });
-    const card = await screen.findByRole('article', { name: 'Kick from MINTER, Kai Target' }, T);
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
     expect(
       await within(card).findByRole('button', { name: /^No longer considering: / }, T)
     ).toBeVisible();
@@ -92,7 +88,7 @@ describe('A decision’s own page: still waiting', () => {
 
   it('says how it ended when it is decided while open, and keeps focus on the page', async () => {
     const { world } = await open('admin', pendingOf('GROUP_KICK'));
-    const card = await screen.findByRole('article', { name: 'Kick from MINTER, Kai Target' }, T);
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
     act(() => card.focus());
     expect(card).toHaveFocus();
     // Core approves it: the queue no longer lists it, and its transaction says so.
@@ -120,8 +116,8 @@ describe('A decision’s own page: still waiting', () => {
   it('keeps an open dialog through the swap when it is decided meanwhile', async () => {
     const user = (await import('@testing-library/user-event')).default.setup();
     const { world } = await open('admin', pendingOf('GROUP_KICK'));
-    const card = await screen.findByRole('article', { name: 'Kick from MINTER, Kai Target' }, T);
-    await user.click(within(card).getByRole('button', { name: /^Reject: Kick from MINTER/ }));
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
+    await user.click(within(card).getByRole('button', { name: /^Reject: Kick/ }));
     const dialog = await screen.findByRole('dialog', {}, T);
     const at = world.pending.findIndex((t: { type: string }) => t.type === 'GROUP_KICK');
     const [kick] = world.pending.splice(at, 1);
@@ -272,7 +268,7 @@ describe('A decision’s own page: decided', () => {
       'learner',
       (world) => world.decided.find((t: { type: string }) => t.type === 'GROUP_KICK').signature
     );
-    const card = await screen.findByRole('article', { name: /^Kick from MINTER, Kit Kicked/ }, T);
+    const card = await screen.findByRole('article', { name: /^Kick, Kit Kicked/ }, T);
     expect(within(card).getByText('Kicked by Minter Admins')).toBeVisible();
     expect(within(card).getByText('Approved', { selector: '.MuiChip-label' })).toBeVisible();
     // The person concerned, their Minter Profile; no nominator to compare on a removal.

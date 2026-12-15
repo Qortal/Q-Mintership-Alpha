@@ -157,9 +157,7 @@ describe('waiting declines', () => {
     expect(decisionTitle({ kind: 'kick', subject: me, creatorAddress: admin, decline: true })).toBe(
       DECLINE_TITLE
     );
-    expect(decisionTitle({ kind: 'kick', subject: me, creatorAddress: admin })).toBe(
-      'Kick from MINTER'
-    );
+    expect(decisionTitle({ kind: 'kick', subject: me, creatorAddress: admin })).toBe('Kick');
   });
 
   it('never marks a kick of a Minter Admin', () => {

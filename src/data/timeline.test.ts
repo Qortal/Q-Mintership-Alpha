@@ -215,8 +215,8 @@ describe('timeline wording', () => {
         'expired',
         'Not enough approvals in time. They can be nominated again.',
       ],
-      ['Proposed: Ban from MINTER', 'rejected', 'Enough Minter Admins rejected it.'],
-      ['Proposed: Kick from MINTER', 'pending', null],
+      ['Proposed: Ban', 'rejected', 'Enough Minter Admins rejected it.'],
+      ['Proposed: Kick', 'pending', null],
     ]);
     expect(events[0].atHeight).toBe(100 + 10_081);
     expect(events[2].reason).toBe('Inactive');
@@ -364,7 +364,7 @@ describe('timeline wording', () => {
     expect(memberSince(events, A)).toBe(joined?.at);
     expect(eventsAbout(events, A)).toHaveLength(5);
     expect(proposalsBy(events, A).map((e) => e.title)).toEqual([
-      'Proposed: Kick from MINTER',
+      'Proposed: Kick',
       'Approved for MINTER',
     ]);
   });

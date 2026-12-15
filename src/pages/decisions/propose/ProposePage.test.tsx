@@ -303,7 +303,7 @@ describe('Kick a member', () => {
     expect(await screen.findByText('Nothing stops this proposal.', {}, T)).toBeVisible();
     await u.type(screen.getByRole('textbox', { name: 'Reason' }), 'Not minting');
     await u.click(submitButton('kick', 'Leo Learner'));
-    const hub = await screen.findByRole('dialog', { name: /Kick from MINTER: Leo Learner/ }, T);
+    const hub = await screen.findByRole('dialog', { name: /Kick: Leo Learner/ }, T);
     await u.click(within(hub).getByRole('button', { name: 'Continue to Hub' }));
     expect(await within(hub).findByText('Step 1 done: proposed', {}, T)).toBeVisible();
     expect(within(hub).getByText(/You cancelled step 2 in Hub/)).toBeVisible();
@@ -329,7 +329,7 @@ describe('Ban an account', () => {
     await u.click(screen.getByRole('radio', { name: /A number of days/ }));
     await u.click(submitButton('ban', 'Leo Learner'));
 
-    let hub = await screen.findByRole('dialog', { name: /Ban from MINTER: Leo Learner/ }, T);
+    let hub = await screen.findByRole('dialog', { name: /Ban: Leo Learner/ }, T);
     await u.click(within(hub).getByRole('button', { name: 'Back to the form' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T);
     expect(screen.getByRole('textbox', { name: 'Reason' })).toHaveValue('Spam in the chat');
@@ -337,7 +337,7 @@ describe('Ban an account', () => {
 
     // The mock world declines every write, as a cancel in Hub would.
     await u.click(submitButton('ban', 'Leo Learner'));
-    hub = await screen.findByRole('dialog', { name: /Ban from MINTER: Leo Learner/ }, T);
+    hub = await screen.findByRole('dialog', { name: /Ban: Leo Learner/ }, T);
     await u.click(within(hub).getByRole('button', { name: 'Continue to Hub' }));
     expect(
       await within(hub).findByText('Cancelled in Hub. Nothing was sent.', {}, T)
@@ -362,7 +362,7 @@ describe('Ban an account', () => {
     // The button says what is wrong: focus goes to the length, and Hub isn't next.
     await u.click(submitButton('ban', 'Leo Learner'));
     expect(days).toHaveFocus();
-    expect(screen.queryByRole('dialog', { name: /Ban from MINTER/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^Ban: / })).toBeNull();
     await u.clear(days);
     await u.type(days, '24');
     // Core counts a ban from its proposal, so the form says so.
@@ -370,7 +370,7 @@ describe('Ban an account', () => {
       screen.getByText(/^24 days, counted from when it is proposed, not from approval/)
     ).toBeVisible();
     await u.click(submitButton('ban', 'Leo Learner'));
-    const hub = await screen.findByRole('dialog', { name: /Ban from MINTER: Leo Learner/ }, T);
+    const hub = await screen.findByRole('dialog', { name: /Ban: Leo Learner/ }, T);
     expect(
       within(hub).getByText(/24 days, counted from when it is proposed, not from approval/)
     ).toBeInTheDocument();

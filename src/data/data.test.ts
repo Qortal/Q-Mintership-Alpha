@@ -272,7 +272,7 @@ describe('loadDecisions: declines', () => {
     // Kai Target is a member: removing him stays a removal.
     const removal = data.decisions.find((d) => d.subject === ADDR.kickTarget)!;
     expect(removal.decline).toBeFalsy();
-    expect(decisionTitle(removal)).toBe('Kick from MINTER');
+    expect(decisionTitle(removal)).toBe('Kick');
     // One read of the join requests, cached for the nominations too.
     expect(joinRequestReads()).toHaveLength(1);
     await loadDecisions({ force: true });

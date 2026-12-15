@@ -151,7 +151,7 @@ describe('Considering on the Decisions page', () => {
     let dialog = await screen.findByRole('dialog', { name: 'Mark as considering' });
     expect(dialog).toHaveTextContent(/Tell the other Minter Admins, and the nominee, that/);
     await u.click(within(dialog).getByRole('button', { name: 'Not now' }));
-    const kick = await screen.findByRole('article', { name: /^Kick from MINTER, Kai Target/ });
+    const kick = await screen.findByRole('article', { name: /^Kick, Kai Target/ });
     await u.click(await within(kick).findByRole('button', { name: /^Considering: / }, T));
     dialog = await screen.findByRole('dialog', { name: 'Mark as considering' });
     expect(dialog).toHaveTextContent(/Tell the other Minter Admins that you’ve looked at this/);
@@ -168,7 +168,7 @@ describe('Considering on the Decisions page', () => {
 
 describe('Considering again after a rejection', () => {
   type World = Parameters<NonNullable<RenderPageOptions['setup']>>[0];
-  const KICK = /^Kick from MINTER, Kai Target/;
+  const KICK = /^Kick, Kai Target/;
   /** Avery Admin's answer on the kick, `after` ms after it was proposed (in a block, or on its way). */
   const answerKick = (world: World, approval: boolean, after: number, confirmed = true) => {
     const kick = world.pending.find((t: { type: string }) => t.type === 'GROUP_KICK');
@@ -207,11 +207,7 @@ describe('Considering again after a rejection', () => {
     const kick = screen.getByRole('article', { name: KICK });
     expect(within(kick).getByText('You rejected')).toBeInTheDocument();
     await u.click(
-      await within(kick).findByRole(
-        'button',
-        { name: 'Reconsidering: Kick from MINTER, Kai Target' },
-        T
-      )
+      await within(kick).findByRole('button', { name: 'Reconsidering: Kick, Kai Target' }, T)
     );
     const dialog = await screen.findByRole('dialog', { name: 'Mark as reconsidering' });
     expect(within(dialog).getByText(/looking at this again after rejecting it/)).toBeVisible();

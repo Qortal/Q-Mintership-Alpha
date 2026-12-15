@@ -46,7 +46,7 @@ const effect = (over: Partial<ShiftEffect> = {}): ShiftEffect => ({
 const LABELS: Record<string, string> = {
   rm: 'Remove a Minter Admin: Dex Demote',
   rm2: 'Remove a Minter Admin: Admin B',
-  kick: 'Kick from MINTER: Kai Target',
+  kick: 'Kick: Kai Target',
 };
 const labelOf = (sig: string) => LABELS[sig] ?? 'A decision';
 
@@ -114,9 +114,7 @@ describe('the target in words', () => {
   });
 
   it('describes each decision it would change', () => {
-    expect(effectLine(effect(), 'Kick from MINTER: Kai Target')).toBe(
-      'Kick from MINTER: Kai Target (8 of 9)'
-    );
+    expect(effectLine(effect(), 'Kick: Kai Target')).toBe('Kick: Kai Target (8 of 9)');
     expect(effectLine(effect({ effect: 'rejected', rejections: 8 }), 'Ban')).toBe(
       'Ban (8 rejections; 8 would end it)'
     );

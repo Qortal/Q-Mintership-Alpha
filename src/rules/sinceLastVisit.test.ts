@@ -175,7 +175,7 @@ describe('snapshots', () => {
     });
     expect(changes.decided.map((e) => decisionTitle(e))).toEqual([
       'Decline a join request',
-      'Kick from MINTER',
+      'Kick',
     ]);
   });
 

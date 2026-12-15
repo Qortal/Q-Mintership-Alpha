@@ -59,7 +59,7 @@ describe('Decisions: by type', () => {
     // Each type its own section, named as its cards are, new minters first.
     const titles: Record<string, RegExp> = {
       'Add to MINTER': /^Add to MINTER, /,
-      'Kick or ban': /^(Kick from MINTER|Ban from MINTER), /,
+      'Kick or ban': /^(Kick|Ban), /,
       'Lift a ban': /^Lift a ban, /,
       'Cancel an approved invite': /^Cancel an approved invite, /,
       'Minter Admin changes':
@@ -180,9 +180,9 @@ describe('Decisions: phases and actions', () => {
         txGroupId: 694,
       });
     });
-    const kick = await screen.findByRole('article', { name: /Kick from MINTER, Kai Target/ });
+    const kick = await screen.findByRole('article', { name: /Kick, Kai Target/ });
     expect(within(kick).getByText('Not minting for 6 months')).toBeInTheDocument();
-    const ban = await screen.findByRole('article', { name: /Ban from MINTER, Ben Target/ });
+    const ban = await screen.findByRole('article', { name: /Ban, Ben Target/ });
     expect(within(ban).getByText('Permanent')).toBeInTheDocument();
     const cancel = card(/^Cancel an approved invite, QgFT6i…1cnG/);
     expect(
@@ -560,10 +560,10 @@ describe('Decisions: navigation and filters', () => {
 
   it('gives every card a Copy link to its own page', async () => {
     await openPage('admin');
-    const kick = await screen.findByRole('article', { name: /Kick from MINTER, Kai Target/ });
+    const kick = await screen.findByRole('article', { name: /Kick, Kai Target/ });
     expect(
       within(kick).getByRole('button', {
-        name: 'Copy link to the decision Kick from MINTER, Kai Target',
+        name: 'Copy link to the decision Kick, Kai Target',
       })
     ).toBeVisible();
   });

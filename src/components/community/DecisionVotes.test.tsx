@@ -47,14 +47,14 @@ describe('votes on kicks, bans and new Minter Admins', () => {
   it('shows who voted on each, from the same one shared search as nominations', async () => {
     const user = userEvent.setup();
     await openDecisions('nominator');
-    const kick = await card(/^Kick from MINTER, Kai Target/);
+    const kick = await card(/^Kick, Kai Target/);
     const summary = await within(kick).findByRole(
       'button',
       { name: /^Community votes: 2 Yes, 1 No/ },
       T
     );
     expect(
-      await within(await card(/^Ban from MINTER, Ben Target/)).findByRole(
+      await within(await card(/^Ban, Ben Target/)).findByRole(
         'button',
         { name: /^Community votes: 1 Yes, 1 No/ },
         T
@@ -74,7 +74,7 @@ describe('votes on kicks, bans and new Minter Admins', () => {
 
     await user.click(summary);
     const dialog = await screen.findByRole('dialog', { name: 'Community votes' });
-    expect(within(dialog).getByText('Kick from MINTER: Kai Target')).toBeVisible();
+    expect(within(dialog).getByText('Kick: Kai Target')).toBeVisible();
     expect(within(dialog).getByRole('list', { name: 'Voted Yes: 2 people' })).toHaveTextContent(
       /Member 7.*Zoë Newcomer/
     );
@@ -90,19 +90,17 @@ describe('votes on kicks, bans and new Minter Admins', () => {
 
   it('offers No and Yes on them to someone who isn’t a Minter Admin, and nowhere else', async () => {
     await openDecisions('learner');
-    const ban = await card(/^Ban from MINTER, Ben Target/);
+    const ban = await card(/^Ban, Ben Target/);
     const group = await within(ban).findByRole(
       'group',
-      { name: 'Your vote on Ban from MINTER: Ben Target' },
+      { name: 'Your vote on Ban: Ben Target' },
       T
     );
+    expect(within(group).getByRole('button', { name: 'Vote Yes: Ban: Ben Target' })).toBeEnabled();
     expect(
-      within(group).getByRole('button', { name: 'Vote Yes: Ban from MINTER: Ben Target' })
-    ).toBeEnabled();
-    expect(
-      await within(await card(/^Kick from MINTER, Kai Target/)).findByRole(
+      await within(await card(/^Kick, Kai Target/)).findByRole(
         'group',
-        { name: /^Your vote on Kick from MINTER: Kai Target/ },
+        { name: /^Your vote on Kick: Kai Target/ },
         T
       )
     ).toBeVisible();
@@ -130,12 +128,12 @@ describe('votes on kicks, bans and new Minter Admins', () => {
     const user = userEvent.setup();
     await openDecisions('learner');
     mockQortalRequest('PUBLISH_QDN_RESOURCE', () => ({ type: 'ARBITRARY', signature: 'V1' }));
-    const ban = await card(/^Ban from MINTER, Ben Target/);
+    const ban = await card(/^Ban, Ben Target/);
     await user.click(
-      await within(ban).findByRole('button', { name: 'Vote Yes: Ban from MINTER: Ben Target' }, T)
+      await within(ban).findByRole('button', { name: 'Vote Yes: Ban: Ben Target' }, T)
     );
     const dialog = await screen.findByRole('dialog', { name: 'Vote Yes' });
-    expect(within(dialog).getByText('Ban from MINTER: Ben Target')).toBeVisible();
+    expect(within(dialog).getByText('Ban: Ben Target')).toBeVisible();
     expect(
       within(dialog).getByText(/Yes means you’re for it, No that you’re against it/)
     ).toBeVisible();
@@ -157,7 +155,7 @@ describe('votes on kicks, bans and new Minter Admins', () => {
     });
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
     expect(
-      await within(await card(/^Ban from MINTER, Ben Target/)).findByText(
+      await within(await card(/^Ban, Ben Target/)).findByText(
         'You voted Yes ✓ (confirming…)',
         {},
         T
@@ -167,7 +165,7 @@ describe('votes on kicks, bans and new Minter Admins', () => {
 
   it('the account it is about sees the votes, with no buttons; Minter Admins answer on chain', async () => {
     await openDecisions('kickTarget');
-    const own = await card(/^Kick from MINTER, Kai Target/);
+    const own = await card(/^Kick, Kai Target/);
     expect(
       await within(own).findByRole('button', { name: /^Community votes: 2 Yes, 1 No/ }, T)
     ).toBeVisible();

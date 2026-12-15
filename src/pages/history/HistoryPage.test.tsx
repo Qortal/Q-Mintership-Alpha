@@ -217,9 +217,7 @@ describe('History page: filters', () => {
     expect(within(item).getByText('Banned from MINTER')).toBeInTheDocument();
     expect(within(item).getByText(/Permanent/)).toBeInTheDocument();
     for (const each of within(list).getAllByRole('listitem'))
-      expect(
-        within(each).getByText(/^(Banned from MINTER|Proposed: Ban from MINTER)$/)
-      ).toBeInTheDocument();
+      expect(within(each).getByText(/^(Banned from MINTER|Proposed: Ban)$/)).toBeInTheDocument();
     expect(screen.getByText(/^\d+ events? in the last 120 days\.$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show the last year' })).toBeInTheDocument();
     const searches = typeSearches('GROUP_BAN');

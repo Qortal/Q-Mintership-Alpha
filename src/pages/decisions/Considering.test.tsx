@@ -321,7 +321,9 @@ describe('Considering again after an answer', () => {
     });
     kick = screen.getByRole('article', { name: KICK });
     // Once, under the rejection, which still counts: marked, with the note; not in Considering too.
-    await within(kick).findByText('reconsidering', {}, T);
+    const marked = await within(kick).findByText('reconsidering', {}, T);
+    // It wraps inside a phone's narrow column, as the name does.
+    expect(marked).toHaveStyle({ overflowWrap: 'anywhere' });
     expect(
       within(kick).getByRole('list', { name: 'Rejected by 1 Minter Admin' })
     ).toHaveTextContent(/Avery Admin.*reconsidering.*Looking again\./);

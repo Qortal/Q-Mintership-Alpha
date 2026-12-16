@@ -795,7 +795,8 @@ function DecisionsQueue() {
                       key={n.nominee}
                       nomination={n}
                       now={data.now}
-                      compact
+                      // The whole reason, as on a decision card (Simon, 2026-12-14).
+                      hideNotes
                       comments
                       actions={
                         isAdmin ? (

@@ -15,6 +15,7 @@ import { invalidate, queryLoadCounts } from '../../data/query';
 import { resetSessionStarter, signIn } from '../../state/session';
 import { markWrite, pendingWritesAtom, writeKeys } from '../../writes/optimistic';
 import { PROPOSE_NOMINATION } from '../../constants/words';
+import { lineClamp } from '../../test/lineClamp';
 import { renderPage } from '../../test/render';
 import { fetchCalls, mockFetchRoute, mockQortalRequest, qortalCallsFor } from '../../test/setup';
 import { ADDR, TIP, installWorld } from '../../test/world';
@@ -204,6 +205,9 @@ describe('Home: members', () => {
     expect(
       within(wren).getByRole('link', { name: 'Open in Decisions: Wren Waiting' })
     ).toHaveAttribute('href', '/decisions');
+    // Home's cards stay short: three lines of the reason, and no supporters' notes.
+    expect(lineClamp(within(wren).getByText(/^I've worked with Wren Waiting/))).toBe('3');
+    expect(within(wren).queryByText(/Seen them help in the minting chat/)).toBeNull();
   });
 
   it('shows a member below level 5 their way to level 5, with minting tips', async () => {

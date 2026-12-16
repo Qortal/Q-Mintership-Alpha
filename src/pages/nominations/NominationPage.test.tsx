@@ -148,6 +148,13 @@ describe('A nomination’s own page', () => {
     expect(within(current).queryByRole('link', { name: 'Add your support' })).toBeNull();
   });
 
+  it('shows what its supporters wrote, which the lists on Decisions leave out', async () => {
+    await open(ADDR.nominatedWaiting, 'nominator');
+    const current = await screen.findByRole('region', { name: 'Nomination' }, T);
+    const notes = await within(current).findByRole('list', { name: "Supporters' notes" }, T);
+    expect(notes).toHaveTextContent('Seen them help in the minting chat every week.');
+  });
+
   it('gives the nominee their next step on their own nomination', async () => {
     await open(ADDR.nominatedWaiting, 'nominatedWaiting');
     const current = await screen.findByRole('region', { name: 'Nomination' }, T);

@@ -39,15 +39,12 @@ import { CommentsSection } from '../../components/comments/CommentsSection';
 import { AdminNote } from '../../components/decision/AdminNote';
 import { decisionNoteTarget } from '../../data/adminNotes';
 import { AnswerChip, SigningClock } from '../../components/decision/DecisionParts';
-import {
-  AnswerColumns,
-  type AnswerPerson,
-  type ColumnAction,
-} from '../../components/decision/AnswerColumns';
-import { tallyPeople } from '../../components/decision/answerPeople';
+import { AnswerColumns, type ColumnAction } from '../../components/decision/AnswerColumns';
+import { tallyPeople, withConsidering } from '../../components/decision/answerPeople';
 import {
   consideringColumnAction,
   type ConsideringRequest,
+  type Reconsidered,
 } from '../../components/decision/considering';
 import { answerBadges, withCommunityBadges } from '../../components/comments/answerBadges';
 import { CommunitySummary, CommunityVoteControls } from '../../components/community/CommunityVotes';
@@ -205,8 +202,16 @@ export function DecisionCard(props: DecisionCardProps) {
   const rejectable = canAct && canReject(d, view);
   const withdrawable = canAct && canWithdraw(d, view, now);
   const double = d.double ?? null;
-  // Rejected (in a block) and it can still count: they may say they are reconsidering.
-  const reconsiderable = signable && view.shown === 'rejected' && view.settled;
+  // Their answer is in a block and they could still replace it: they may say they are
+  // reconsidering it, a rejection they can still turn into an approval or an approval they
+  // can still withdraw (Simon, 2026-12-16: from an approval too, without rejecting first).
+  // The answer keeps counting meanwhile: Core has no undecided.
+  const reconsidering: Reconsidered | null =
+    signable && view.shown === 'rejected' && view.settled
+      ? 'rejected'
+      : withdrawable
+        ? 'approved'
+        : null;
   const tally = d.tally;
   const confirming = tally ? tally.inFlight.filter((x) => x.approval) : [];
   const title = decisionTitle(d);
@@ -252,16 +257,18 @@ export function DecisionCard(props: DecisionCardProps) {
   // A proposal's votes say what they are on: its title with the name.
   const voteHeading = proposalVotes ? `${title}: ${subject.label}` : undefined;
   const voted = votes.tally.yes.length + votes.tally.no.length > 0;
-  const { approved: approvedPeople, rejected: rejectedPeople } = tallyPeople(tally, (address) =>
-    adminNames.has(address) ? adminNames.get(address) : undefined
+  const {
+    approved: approvedPeople,
+    rejected: rejectedPeople,
+    considering: consideringPeople,
+  } = withConsidering(
+    tallyPeople(tally, (address) =>
+      adminNames.has(address) ? adminNames.get(address) : undefined
+    ),
+    considering.people
   );
-  const consideringPeople: AnswerPerson[] = considering.people.map((p) => ({
-    address: p.address,
-    name: p.name,
-    note: p.note,
-  }));
   const answered = approvedPeople.length + rejectedPeople.length + consideringPeople.length > 0;
-  const badges = answerBadges(approvedPeople, rejectedPeople, consideringPeople);
+  const badges = answerBadges(approvedPeople, rejectedPeople, considering.people);
   const consider = (mode: ConsideringRequest['mode']) =>
     considering.publishTarget &&
     onConsider?.({
@@ -271,7 +278,7 @@ export function DecisionCard(props: DecisionCardProps) {
       name: d.subject ? subject.label : null,
       // Only an invite has a nominee who reads it too.
       nominee: d.kind === 'invite',
-      again: reconsiderable,
+      again: reconsidering,
     });
   // The admin's answers, as the columns' headings (instead of buttons under them).
   const approveAction: ColumnAction | null = !canAct
@@ -298,8 +305,8 @@ export function DecisionCard(props: DecisionCardProps) {
       ? consideringColumnAction(considering.mine, {
           label: fullTitle,
           // Never on a double.
-          canStart: (rejectable || reconsiderable) && !double,
-          again: reconsiderable,
+          canStart: (rejectable || reconsidering !== null) && !double,
+          again: reconsidering,
           onSet: () => consider('set'),
           onClear: () => consider('clear'),
         })

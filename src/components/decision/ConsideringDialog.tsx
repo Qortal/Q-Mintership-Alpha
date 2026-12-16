@@ -42,9 +42,19 @@ export function ConsideringDialog({
   }
   const trimmed = note.trim();
   const clear = request?.mode === 'clear';
-  const again = !clear && Boolean(request?.again);
-  // After a rejection, only an approval is left to answer with.
-  const replacedBy = again ? 'Approving' : 'Approving or rejecting';
+  const again = clear ? null : (request?.again ?? null);
+  // After an answer, only the other one is left to replace it with.
+  const replacedBy =
+    again === 'rejected'
+      ? 'Approving'
+      : again === 'approved'
+        ? 'Rejecting'
+        : 'Approving or rejecting';
+  // Reconsidering an answer: it still counts until the other one replaces it.
+  const since =
+    again === 'approved'
+      ? 'after approving it, and haven’t decided yet. Your approval still counts until you reject.'
+      : 'after rejecting it, and haven’t decided yet. Your rejection still counts until you approve.';
   return (
     <HubStepDialog
       open={Boolean(request && signer)}
@@ -69,8 +79,7 @@ export function ConsideringDialog({
                 {again ? (
                   <Typography>
                     Tell the other Minter Admins{request.nominee ? ', and the nominee,' : ''} that
-                    you’re looking at this again after rejecting it, and haven’t decided yet. Your
-                    rejection still counts until you approve. This changes nothing on chain.
+                    you’re looking at this again {since} This changes nothing on chain.
                   </Typography>
                 ) : (
                   <Typography>

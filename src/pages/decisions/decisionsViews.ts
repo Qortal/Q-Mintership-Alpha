@@ -66,9 +66,9 @@ export const DECISIONS_KINDS: ReadonlyArray<{ key: DecisionsKind; label: string 
  */
 export const TAB_ACCENT: Partial<Record<DecisionsView | DecisionsKind, SectionAccent>> = {
   nominations: 'invite',
-  removals: 'removal',
+  removals: 'kick',
   declines: 'decline',
-  bans: 'removal',
+  bans: 'ban',
   newAdmins: 'admins',
   removeAdmins: 'admins',
   liftBans: 'liftBan',

@@ -59,7 +59,8 @@ describe('Decisions: by type', () => {
     // Each type its own section, named as its cards are, new minters first.
     const titles: Record<string, RegExp> = {
       'Add to MINTER': /^Add to MINTER, /,
-      'Kick or ban': /^(Kick|Ban), /,
+      Kick: /^Kick, /,
+      Ban: /^Ban, /,
       'Lift a ban': /^Lift a ban, /,
       'Cancel an approved invite': /^Cancel an approved invite, /,
       'Minter Admin changes':
@@ -76,10 +77,11 @@ describe('Decisions: by type', () => {
     const named = screen
       .getAllByRole('region')
       .map((r) => document.getElementById(r.getAttribute('aria-labelledby') ?? '')?.textContent);
-    expect(named.slice(0, 7)).toEqual([
+    expect(named.slice(0, 8)).toEqual([
       'Collecting approvals · 10',
       'Add to MINTER · 4',
-      'Kick or ban · 2',
+      'Kick · 1',
+      'Ban · 1',
       'Lift a ban · 1',
       'Cancel an approved invite · 1',
       'Minter Admin changes · 2',

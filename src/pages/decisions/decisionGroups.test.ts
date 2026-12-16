@@ -6,10 +6,10 @@ type Kind = Decision['kind'];
 const d = (kind: Kind, decline?: boolean, id: string = kind) => ({ kind, decline, id });
 
 describe('decisions by type', () => {
-  it('puts each kind in its group, a declined join request apart from kicks', () => {
+  it('puts each kind in its group: kicks, bans and declined join requests apart', () => {
     expect(decisionGroup(d('invite'))).toBe('invite');
-    expect(decisionGroup(d('kick'))).toBe('removal');
-    expect(decisionGroup(d('ban'))).toBe('removal');
+    expect(decisionGroup(d('kick'))).toBe('kick');
+    expect(decisionGroup(d('ban'))).toBe('ban');
     expect(decisionGroup(d('kick', true))).toBe('decline');
     expect(decisionGroup(d('cancelBan'))).toBe('liftBan');
     expect(decisionGroup(d('cancelInvite'))).toBe('cancelInvite');
@@ -29,7 +29,8 @@ describe('decisions by type', () => {
     ];
     expect(groupDecisions(queue).map((g) => [g.label, g.decisions.map((x) => x.id)])).toEqual([
       ['Add to MINTER', ['i1', 'i2']],
-      ['Kick or ban', ['b1', 'k1']],
+      ['Kick', ['k1']],
+      ['Ban', ['b1']],
       ['Cancel an approved invite', ['c1', 'c2']],
     ]);
     expect(groupDecisions([])).toEqual([]);

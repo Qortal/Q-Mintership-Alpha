@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Typography } from '@mui/material';
+import { useTheme, type Theme } from '@mui/material/styles';
 import { visuallyHidden } from '@mui/utils';
 import TravelExploreOutlinedIcon from '@mui/icons-material/TravelExploreOutlined';
 import { CopyLinkButton } from '../../components/common/CopyLinkButton';
@@ -63,6 +64,8 @@ import { RejectDialog, type RejectMode } from './RejectDialog';
 import type { LabelOf } from './targetShiftUi';
 import type { ShiftScenario } from '../../rules/targetShift';
 import { decisionCardId } from './decisionUi';
+import { decisionGroup } from './decisionGroups';
+import { SECTION_ICON, sectionAccent } from './sectionAccents';
 import { impactIn, riskIn, useShift } from './useShift';
 import type { ConsideringRequest } from '../../components/decision/Considering';
 import { ConsideringDialog } from '../../components/decision/ConsideringDialog';
@@ -76,6 +79,24 @@ const CARD_HEADING_ID = 'decision-card-title';
 
 /** The section a waiting decision's card sits in (one that ended sits in "Decided"). */
 const NOT_DECIDED = 'Not decided yet';
+
+/** A Section's `accent` and `icon`. */
+interface KindPanel {
+  accent: string;
+  icon: ReactNode;
+}
+
+/**
+ * The card's section in its kind's colour, with its icon, as Decisions' By
+ * type draws that kind, so a shared link shows at a glance what it is
+ * (Simon, 2026-12-16: "the red Kick background, just like it shows in
+ * decisions, and for other options too"). Waiting or decided alike.
+ */
+function kindPanel(theme: Theme, tx: TxRow, decline = false): KindPanel {
+  const key = decisionGroup({ kind: decisionKind(tx), decline });
+  const Icon = SECTION_ICON[key];
+  return { accent: sectionAccent(theme, key), icon: <Icon /> };
+}
 
 export default function DecisionPage() {
   const { signature: param = '' } = useParams();
@@ -236,6 +257,7 @@ function LinkView({
   const admins = useAdmins();
   const chain = useChainNow();
   const group = useGroupInfo();
+  const theme = useTheme();
   // A decided invite: the nomination it answered, whose nominator proposed it (DecidedCard).
   const decidedInvite = link.kind === 'decided' && link.tx.type === 'GROUP_INVITE';
   const invitee = decidedInvite ? decisionSubject(link.tx) : null;
@@ -311,7 +333,7 @@ function LinkView({
       ) : !viewerIsAdmin ? (
         <AdminsOnly />
       ) : (
-        <Section title={NOT_DECIDED} id="decision-card">
+        <Section title={NOT_DECIDED} id="decision-card" {...kindPanel(theme, link.tx)}>
           <UnusualView tx={link.tx} />
         </Section>
       );
@@ -325,6 +347,7 @@ function LinkView({
         linkError={linkError}
         reread={reread}
         open={openers}
+        panel={kindPanel(theme, link.tx, link.decline)}
       />
     );
   else {
@@ -333,7 +356,7 @@ function LinkView({
     );
     content = (
       <>
-        <Section title="Decided" id="decision-card">
+        <Section title="Decided" id="decision-card" {...kindPanel(theme, link.tx, link.decline)}>
           {chain.data ? (
             <DecidedCard
               link={link}
@@ -441,6 +464,7 @@ function PendingView({
   linkError,
   reread,
   open,
+  panel,
 }: {
   tx: TxRow;
   /** A kick that declines a join request (data/decisionLink.ts). */
@@ -452,6 +476,8 @@ function PendingView({
   linkError: boolean;
   reread: () => void;
   open: DialogOpeners;
+  /** The card's section in its kind's colour (kindPanel). */
+  panel: KindPanel;
 }) {
   const session = useSession();
   const queue = useDecisions();
@@ -494,7 +520,7 @@ function PendingView({
   }
   if (!decision)
     return (
-      <Section title={NOT_DECIDED} id="decision-card">
+      <Section title={NOT_DECIDED} id="decision-card" {...panel}>
         {!gone ? (
           <NotInQueue tx={tx} decline={decline} />
         ) : linkError ? (
@@ -547,7 +573,7 @@ function PendingView({
 
   return (
     <>
-      <Section title={NOT_DECIDED} id="decision-card">
+      <Section title={NOT_DECIDED} id="decision-card" {...panel}>
         <DecisionCard
           decision={decision}
           now={data.now}

@@ -190,9 +190,16 @@ export function DecisionCard(props: DecisionCardProps) {
   const rejectable = canAct && canReject(d, view);
   const withdrawable = canAct && canWithdraw(d, view, now);
   const double = d.double ?? null;
-  // Rejected (in a block) and it can still count: they may say they are reconsidering.
+  // Their answer is in a block and they could still replace it: they may say they are
+  // reconsidering it, a rejection they can still turn into an approval or an approval they
+  // can still withdraw (Simon, 2026-12-16: from an approval too, without rejecting first).
+  // The answer keeps counting meanwhile: Core has no undecided.
   const reconsidering: Reconsidered | null =
-    signable && view.shown === 'rejected' && view.settled ? 'rejected' : null;
+    signable && view.shown === 'rejected' && view.settled
+      ? 'rejected'
+      : withdrawable
+        ? 'approved'
+        : null;
   const tally = d.tally;
   const confirming = tally ? tally.inFlight.filter((x) => x.approval) : [];
   const title = decisionTitle(d);

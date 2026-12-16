@@ -705,6 +705,13 @@ export default {
       overlay: true,
       after: open('Considering: Add to MINTER, bob+builder', 'Mark as considering'),
     },
+    // Reconsidering an approval, which still counts: no rejection first.
+    {
+      key: 'decisions-reconsidering',
+      path: '/decisions?as=admin',
+      overlay: true,
+      after: open('Reconsidering: Add to MINTER, Uma Urgent', 'Mark as reconsidering'),
+    },
     // Propose cancelling all (Cancel an approved invite): two Hub steps for each older one.
     {
       key: 'propose-cancel-all',

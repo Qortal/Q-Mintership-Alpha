@@ -43,6 +43,7 @@ import { tallyPeople, withConsidering } from '../../components/decision/answerPe
 import {
   consideringColumnAction,
   type ConsideringRequest,
+  type Reconsidered,
 } from '../../components/decision/considering';
 import { answerBadges, withCommunityBadges } from '../../components/comments/answerBadges';
 import { CommunitySummary, CommunityVoteControls } from '../../components/community/CommunityVotes';
@@ -190,7 +191,8 @@ export function DecisionCard(props: DecisionCardProps) {
   const withdrawable = canAct && canWithdraw(d, view, now);
   const double = d.double ?? null;
   // Rejected (in a block) and it can still count: they may say they are reconsidering.
-  const reconsiderable = signable && view.shown === 'rejected' && view.settled;
+  const reconsidering: Reconsidered | null =
+    signable && view.shown === 'rejected' && view.settled ? 'rejected' : null;
   const tally = d.tally;
   const confirming = tally ? tally.inFlight.filter((x) => x.approval) : [];
   const title = decisionTitle(d);
@@ -257,7 +259,7 @@ export function DecisionCard(props: DecisionCardProps) {
       name: d.subject ? subject.label : null,
       // Only an invite has a nominee who reads it too.
       nominee: d.kind === 'invite',
-      again: reconsiderable,
+      again: reconsidering,
     });
   // The admin's answers, as the columns' headings (instead of buttons under them).
   const approveAction: ColumnAction | null = !canAct
@@ -284,8 +286,8 @@ export function DecisionCard(props: DecisionCardProps) {
       ? consideringColumnAction(considering.mine, {
           label: fullTitle,
           // Never on a double.
-          canStart: (rejectable || reconsiderable) && !double,
-          again: reconsiderable,
+          canStart: (rejectable || reconsidering !== null) && !double,
+          again: reconsidering,
           onSet: () => consider('set'),
           onClear: () => consider('clear'),
         })

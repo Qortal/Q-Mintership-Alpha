@@ -20,20 +20,24 @@
  * (Simon, 2026-12-15: "change the titles of each column … to be buttons
  * instead of at the bottom"): Approve, Reject and Considering on a decision,
  * each of a Minter Admin poll's answers. It keeps the column's icon, colour
- * and count; the heading itself stays for screen readers.
+ * and count; the heading itself stays for screen readers. Considering is a
+ * toggle, filled while the viewer is considering, with No longer considering
+ * as a small button of its own beside it (a struck-through circle).
  */
 import { useId, useState, type ReactNode } from 'react';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import { alpha, type Theme } from '@mui/material/styles';
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import DoDisturbAltOutlinedIcon from '@mui/icons-material/DoDisturbAltOutlined';
 import { PersonChip } from '../common/Person';
 import { useSession } from '../../state/session';
 import { visuallyHidden } from '@mui/utils';
 import { usePhoneLayout } from '../../hooks/usePhoneLayout';
 import { formatCount, plural } from '../../utils/format';
+import { readableTone } from '../../utils/readable';
 
 export interface AnswerPerson {
   address: string;
@@ -74,8 +78,15 @@ export interface ColumnAction {
   onClick?: () => void;
   /** Shown but not pressable: "Approving…" while Hub's dialog is up. */
   disabled?: boolean;
-  /** The viewer is in this column and pressing takes them out of it (Considering): filled. */
+  /**
+   * A toggle (Considering): true while the viewer is in this column, filled,
+   * and pressing takes them out of it; false while they aren't.
+   */
   on?: boolean;
+  /** Its own icon instead of the column's, in a tone: Reconsidering's circular arrow. */
+  icon?: { node: ReactNode; tone: 'warning' | 'success' };
+  /** A small button of its own beside it: No longer considering. */
+  stop?: { label: string; tip: string; onClick?: () => void; disabled?: boolean };
   /** A smaller line under the text: "publishing…". */
   note?: string;
 }
@@ -309,7 +320,12 @@ function Column({
         ) : null}
       </Typography>
       {action ? (
-        <ColumnButton action={action} icon={icon} tone={tone} count={counted} coming={coming} />
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+          <Box sx={{ flex: '1 1 6.5rem', minWidth: 0, display: 'flex' }}>
+            <ColumnButton action={action} icon={icon} tone={tone} count={counted} coming={coming} />
+          </Box>
+          {action.stop ? <StopButton stop={action.stop} /> : null}
+        </Box>
       ) : null}
       {people.length ? (
         <>
@@ -386,6 +402,7 @@ function ColumnButton({
       fullWidth
       onClick={action.onClick}
       disabled={action.disabled}
+      aria-pressed={action.on}
       aria-label={action.note ? `${action.label} (${action.note})` : action.label}
       sx={(theme) => {
         const c = toneColour(theme, tone);
@@ -403,7 +420,10 @@ function ColumnButton({
           borderColor: alpha(c, action.on ? 0.9 : 0.5),
           bgcolor: alpha(c, action.on ? 0.22 : 0.08),
           '&:hover': { borderColor: c, bgcolor: alpha(c, action.on ? 0.3 : 0.16) },
-          '& svg': { fontSize: 18, color: c },
+          '& svg': {
+            fontSize: 18,
+            color: action.icon ? readableTone(theme, action.icon.tone) : c,
+          },
           // On phones the colour says which column it is: the words get the room.
           '& .qmp-column-icon': { display: { xs: 'none', sm: 'flex' } },
         };
@@ -415,7 +435,7 @@ function ColumnButton({
         sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, minWidth: 0 }}
       >
         <Box component="span" className="qmp-column-icon" sx={{ flexShrink: 0, mt: '1px' }}>
-          {icon}
+          {action.icon?.node ?? icon}
         </Box>
         <Box
           component="span"
@@ -453,14 +473,43 @@ function ColumnButton({
   );
 }
 
+/**
+ * No longer considering, beside the filled Considering: a struck-through
+ * circle in red, named for screen readers, its words on hover and focus.
+ */
+function StopButton({ stop }: { stop: NonNullable<ColumnAction['stop']> }) {
+  const button = (
+    <IconButton
+      onClick={stop.onClick}
+      disabled={stop.disabled}
+      aria-label={stop.label}
+      sx={(theme) => ({
+        width: 44,
+        height: 44,
+        flexShrink: 0,
+        borderRadius: 1,
+        border: 1,
+        borderColor: alpha(theme.palette.error.main, 0.5),
+        color: readableTone(theme, 'error'),
+        '& svg': { fontSize: 20 },
+      })}
+    >
+      <DoDisturbAltOutlinedIcon aria-hidden />
+    </IconButton>
+  );
+  // A disabled button gets no pointer events: the tip needs a wrapper then.
+  return (
+    <Tooltip title={stop.tip}>
+      {stop.disabled ? <span style={{ display: 'inline-flex' }}>{button}</span> : button}
+    </Tooltip>
+  );
+}
+
 /** Beside the viewer's own name: they have answered. */
 function YouTick() {
   return (
     <>
-      <CheckCircleIcon
-        aria-hidden
-        sx={{ fontSize: 16, color: 'success.main', flexShrink: 0 }}
-      />
+      <CheckCircleIcon aria-hidden sx={{ fontSize: 16, color: 'success.main', flexShrink: 0 }} />
       <Box component="span" sx={visuallyHidden}>
         (you answered)
       </Box>

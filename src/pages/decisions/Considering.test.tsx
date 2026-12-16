@@ -89,10 +89,17 @@ describe('Considering on the Decisions page', () => {
     });
     await u.click(within(dialog).getByRole('button', { name: 'Done' }));
     const after = await screen.findByRole('article', { name: /Add to MINTER, bob\+builder/ });
-    // The Considering column's heading, filled now, says so until QDN has it.
-    const heading = await within(after).findByRole('button', { name: /^No longer considering: / });
+    // The Considering column's heading, filled (pressed) now, says so until QDN has it; No
+    // longer considering is a button of its own beside it, a struck-through circle.
+    const heading = await within(after).findByRole('button', {
+      name: /^Considering: .*\(publishing…\)$/,
+    });
+    expect(heading).toHaveAttribute('aria-pressed', 'true');
     expect(heading).toHaveTextContent('publishing…');
     expect(heading).toBeDisabled();
+    const stop = within(after).getByRole('button', { name: /^No longer considering: / });
+    expect(stop.querySelector('[data-testid="DoDisturbAltOutlinedIcon"]')).not.toBeNull();
+    expect(stop).toBeDisabled();
   }, 20_000);
 
   it('an admin who is considering can say they no longer are', async () => {
@@ -114,6 +121,10 @@ describe('Considering on the Decisions page', () => {
       await within(card).findByRole('list', { name: 'Considering: 1 Minter Admin' }, T)
     ).toHaveTextContent('Avery Admin');
     expect(within(card).getAllByText('Considering')).toHaveLength(2);
+    expect(within(card).getByRole('button', { name: /^Considering: / })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     await u.click(within(card).getByRole('button', { name: /^No longer considering: / }));
     const dialog = await screen.findByRole('dialog', { name: 'No longer considering' });
     expect(within(dialog).getByText(/QDN can’t delete a record/)).toBeVisible();
@@ -236,9 +247,12 @@ describe('Considering again after a rejection', () => {
     });
     await u.click(within(dialog).getByRole('button', { name: 'Done' }));
     const after = await screen.findByRole('article', { name: KICK });
-    expect(
-      await within(after).findByRole('button', { name: /^No longer considering: / })
-    ).toHaveTextContent('publishing…');
+    const heading = await within(after).findByRole('button', {
+      name: /^Reconsidering: .*\(publishing…\)$/,
+    });
+    expect(heading).toHaveAttribute('aria-pressed', 'true');
+    expect(heading.querySelector('[data-testid="ReplayOutlinedIcon"]')).not.toBeNull();
+    expect(within(after).getByRole('button', { name: /^No longer considering: / })).toBeVisible();
   }, 20_000);
 
   it('a record from before the rejection stays hidden; one from after shows under the rejection', async () => {
@@ -265,8 +279,12 @@ describe('Considering again after a rejection', () => {
     ).toHaveTextContent(/Avery Admin.*reconsidering.*Looking again\./);
     expect(within(kick).queryByRole('list', { name: /^Considering: / })).toBeNull();
     expect(within(kick).getByText('Nobody')).toBeVisible();
-    // The column's heading (for screen readers), and the same heading as the admin's button.
-    expect(within(kick).getAllByText('Considering')).toHaveLength(2);
+    // The column's heading (for screen readers), and the admin's button: Reconsidering, pressed.
+    expect(within(kick).getAllByText('Considering')).toHaveLength(1);
+    expect(within(kick).getByRole('button', { name: /^Reconsidering: / })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(within(kick).getByRole('button', { name: /^No longer considering: / })).toBeVisible();
     expect(within(kick).getByRole('button', { name: /^Approve: / })).toBeVisible();
   }, 20_000);

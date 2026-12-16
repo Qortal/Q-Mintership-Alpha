@@ -8,7 +8,7 @@
  * Reject, or "You rejected" with Approve, each "(confirming…)" until it is
  * in a block, and their own Considering. An admin change says what it does
  * to the target; a decision a waiting admin change would tip over carries a
- * "Target may drop to …" chip. An invite, a removal, a ban and a new
+ * "Target may drop to …" chip. An invite, a kick, a ban and a new
  * Minter Admin show the community's Yes and No beside Copy link, and offer
  * them to anyone who isn't a Minter Admin (nor the account it is about)
  * where the admins' buttons are. Its public comments sit behind a
@@ -23,6 +23,7 @@
 import { useId, useState } from 'react';
 import { Box, Button, Checkbox, Skeleton, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import { visuallyHidden } from '@mui/utils';
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import { READY_LABEL } from '../../constants/words';
 import type { ChainNow } from '../../data/chain';
@@ -151,6 +152,15 @@ export interface DecisionCardProps {
    * edge in it, as By type's sections give their cards.
    */
   accent?: string;
+  /**
+   * Its title is said above it: by its section's header (By type, when all
+   * its cards share it: decisionGroups.ts → sectionHeading) or its own page's
+   * header. The card doesn't show it again; it stays the card's heading for
+   * screen readers.
+   */
+  titleAbove?: boolean;
+  /** Its section's header shows its phase chip, so the card doesn't. */
+  phaseAbove?: boolean;
 }
 
 export function DecisionCard(props: DecisionCardProps) {
@@ -179,6 +189,8 @@ export function DecisionCard(props: DecisionCardProps) {
     copyLink = true,
     commentsOpen = false,
     accent,
+    titleAbove = false,
+    phaseAbove = false,
   } = props;
   const [riskOpen, setRiskOpen] = useState(false);
   const riskId = useId();
@@ -210,7 +222,7 @@ export function DecisionCard(props: DecisionCardProps) {
     { enabled: COLLECTING_PHASES.has(d.phase), myAddress: canAct ? myAddress : null }
   );
   const collecting = COLLECTING_PHASES.has(d.phase);
-  // The community's votes on an invite's nominee, or on a removal, ban or new Minter
+  // The community's votes on an invite's nominee, or on a kick, ban or new Minter
   // Admin (from when it was proposed): read while it collects answers, cast (by anyone
   // who isn't a Minter Admin) while approvals can still count.
   const [node, setNode] = useState<HTMLElement | null>(null);
@@ -297,21 +309,30 @@ export function DecisionCard(props: DecisionCardProps) {
           />
         ) : null}
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-            <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
+          {titleAbove ? (
+            <Typography component="h3" sx={visuallyHidden}>
               {title}
             </Typography>
-            <DecisionPhaseChip phase={d.phase} />
-            {double ? <DoubleChip decision={d} double={double} /> : null}
-            {risk && labelOf ? (
-              <TargetRiskChip
-                risk={risk}
-                open={riskOpen}
-                onToggle={() => setRiskOpen((v) => !v)}
-                controls={riskId}
-              />
-            ) : null}
-          </Box>
+          ) : null}
+          {!titleAbove || !phaseAbove || double || (risk && labelOf) ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+              {titleAbove ? null : (
+                <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
+                  {title}
+                </Typography>
+              )}
+              {phaseAbove ? null : <DecisionPhaseChip phase={d.phase} />}
+              {double ? <DoubleChip decision={d} double={double} /> : null}
+              {risk && labelOf ? (
+                <TargetRiskChip
+                  risk={risk}
+                  open={riskOpen}
+                  onToggle={() => setRiskOpen((v) => !v)}
+                  controls={riskId}
+                />
+              ) : null}
+            </Box>
+          ) : null}
           {d.subject ? (
             <PersonChip
               address={d.subject}

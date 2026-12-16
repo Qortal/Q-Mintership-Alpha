@@ -561,9 +561,9 @@ describe('groups', () => {
 
   it('GROUP_KICK with its reason', () => {
     const tx = minter('GROUP_KICK', { member: B, reason: 'Not minting for 6 months' });
-    expect(say(tx, A)).toBe(`Removed ${s(B)} from MINTER`);
-    expect(say(tx, B)).toBe(`${s(A)} removed this account from MINTER`);
-    expect(say(tx)).toBe(`${s(A)} removed ${s(B)} from MINTER`);
+    expect(say(tx, A)).toBe(`Kicked ${s(B)} from MINTER`);
+    expect(say(tx, B)).toBe(`${s(A)} kicked this account from MINTER`);
+    expect(say(tx)).toBe(`${s(A)} kicked ${s(B)} from MINTER`);
     expect(fields(tx)).toEqual({
       Group: 'MINTER',
       Member: s(B),
@@ -572,7 +572,7 @@ describe('groups', () => {
     });
     const pending = minter('GROUP_KICK', { member: B, approvalStatus: 'PENDING' });
     expect(say(pending, A)).toBe(
-      `Proposed to remove ${s(B)} from MINTER (waiting for group approval)`
+      `Proposed to kick ${s(B)} from MINTER (waiting for group approval)`
     );
   });
 

@@ -1,5 +1,5 @@
 /**
- * Publishing a community vote, on a nomination or on a proposal to remove a
+ * Publishing a community vote, on a nomination or on a proposal to kick a
  * member, ban an account or make a Minter Admin: what it is (advisory,
  * public, under the voter's name) and its fee, before Hub opens. An account
  * without a registered name is told what a name is and where to get one

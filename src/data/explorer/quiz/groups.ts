@@ -1,5 +1,5 @@
 /**
- * Quiz questions about groups: who removed, banned or promoted whom in a
+ * Quiz questions about groups: who kicked, banned or promoted whom in a
  * block, which group an account left, who created a group, how many joins
  * a group had in 1,000 blocks, and the level now of the account that
  * removed someone (live: read again when an answer doesn't match).
@@ -77,9 +77,9 @@ const kickedBy: QuizTemplate = {
           at,
           text(', '),
           member,
-          text(' was removed from the group '),
+          text(' was kicked from the group '),
           g,
-          text('. Who removed it?'),
+          text('. Who kicked it?'),
         ],
         [
           text('Drama in '),
@@ -93,11 +93,11 @@ const kickedBy: QuizTemplate = {
       ]),
       answer: await answerAccount(tx.creatorAddress as string),
       placeholder: ACCOUNT_PLACEHOLDER,
-      hint: 'Transactions on Qortal has a type for removals from a group, and can look at one block.',
-      how: 'Transactions on Qortal → Removal from a group → From a block, “Just this block”: the row says who removed whom, and from which group.',
+      hint: 'Transactions on Qortal has a type for group kicks, and can look at one block.',
+      how: 'Transactions on Qortal → Group kick → From a block, “Just this block”: the row says who kicked whom, and from which group.',
       fact: `That was ${day(tx.timestamp)}.`,
       link: globalLink('GROUP_KICK', tx.blockHeight as number, 1),
-      linkLabel: 'Show that block’s removals',
+      linkLabel: 'Show that block’s kicks',
       subjects: subjects(tx.creatorAddress, target, groupSubject(tx.groupId as number)),
     };
   },
@@ -320,7 +320,7 @@ const kickerLevel: QuizTemplate = {
     return {
       key,
       parts: [
-        text('The account that removed '),
+        text('The account that kicked '),
         await accountP(target as string),
         text(' from the group '),
         groupP(tx.groupId as number, group),
@@ -330,8 +330,8 @@ const kickerLevel: QuizTemplate = {
       ],
       answer: { kind: 'number', value: String(info.level) },
       placeholder: 'A number',
-      hint: 'Two steps: find who removed it in that block, then open that account.',
-      how: 'Transactions on Qortal → Removal from a group at that block names who did it; its header shows its level.',
+      hint: 'Two steps: find who kicked it in that block, then open that account.',
+      how: 'Transactions on Qortal → Group kick at that block names who did it; its header shows its level.',
       fact: `It was ${k.name ?? k.address}.`,
       link: accountLink(kicker),
       linkLabel: 'Open that account',

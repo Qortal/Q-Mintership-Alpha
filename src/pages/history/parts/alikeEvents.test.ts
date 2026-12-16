@@ -24,7 +24,7 @@ describe('MINTER events of one kind, the same day', () => {
       event({}),
       event({ outcome: 'expired' }),
       event({ at: day - 3 * 86_400_000 }),
-      event({ kind: 'kick', title: 'Removed from MINTER' }),
+      event({ kind: 'kick', title: 'Kicked from MINTER' }),
     ]);
     expect(runs.map((r) => r.length)).toEqual([3, 1, 1, 1]);
   });

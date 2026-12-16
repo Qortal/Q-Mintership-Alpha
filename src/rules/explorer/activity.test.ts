@@ -178,7 +178,7 @@ describe('minterMarks', () => {
         event({ at: 30, kind: 'addAdmin', title: 'Made a Minter Admin' }),
         event({ at: 10, joinRequest: true, title: 'Asked to join MINTER' }),
         event({ at: 20, becameMember: true, title: 'Joined MINTER' }),
-        event({ at: 40, kind: 'kick', title: 'Removed from MINTER' }),
+        event({ at: 40, kind: 'kick', title: 'Kicked from MINTER' }),
         event({ at: 50, kind: 'ban', outcome: 'expired', title: 'Ban proposed' }),
         event({ at: 60, kind: 'ban', subject: 'Qother', title: 'Banned from MINTER' }),
       ],
@@ -188,7 +188,7 @@ describe('minterMarks', () => {
       [10, 'asked', 'Asked to join MINTER'],
       [20, 'joined', 'Joined MINTER'],
       [30, 'admin', 'Made a Minter Admin'],
-      [40, 'removed', 'Removed from MINTER'],
+      [40, 'removed', 'Kicked from MINTER'],
     ]);
   });
 });

@@ -61,8 +61,8 @@ export function statusSentence(
         return `Was banned from MINTER${removedOn}; ${ended}, so ${they} can be nominated${again}.`;
       }
       return person.wasMember
-        ? `Removed from MINTER${removedOn}. ${They} keep ${their} level and can be nominated again.${declined}`
-        : `Removed from MINTER's join list${removedOn}. ${They} can be nominated.${declined}`;
+        ? `Kicked from MINTER${removedOn}. ${They} keep ${their} level and can be nominated again.${declined}`
+        : `Kicked from MINTER's join list${removedOn}. ${They} can be nominated.${declined}`;
     }
     case 'formerLeft':
       return `Left MINTER${removedOn}. ${They} can be nominated again.${declined}`;
@@ -74,14 +74,14 @@ export function statusSentence(
 }
 
 /**
- * A former member in one line: "Former member: removed from MINTER on
+ * A former member in one line: "Former member: kicked from MINTER on
  * 26 Aug 2026" (a kick), "… banned, ban ended on …", "… ban lifted on …",
  * or "… left MINTER on …".
  */
 export function formerMemberLine(former: FormerMember): string {
   if (former.kind === 'left') return `Former member: left MINTER on ${formatDate(former.at)}`;
   if (former.kind === 'removed')
-    return `Former member: removed from MINTER on ${formatDate(former.at)}`;
+    return `Former member: kicked from MINTER on ${formatDate(former.at)}`;
   const end = former.ban;
   if (end?.how === 'lifted' && end.at !== null)
     return `Former member: ban lifted on ${formatDate(end.at)}`;

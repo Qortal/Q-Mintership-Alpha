@@ -30,12 +30,15 @@ export const KIND_BY_TYPE: Record<string, DecisionKind> = {
   REMOVE_GROUP_ADMIN: 'removeAdmin',
 };
 
-/** Plain words for each kind, used in titles ("Invite to MINTER"). */
+/**
+ * Plain words for each kind, used in titles ("Add to MINTER"). A kick or a
+ * ban is titled just "Kick" or "Ban" (Simon, 2026-12-15).
+ */
 export const KIND_LABEL: Record<DecisionKind, string> = {
   invite: 'Add to MINTER',
   cancelInvite: 'Cancel an approved invite',
-  kick: 'Remove from MINTER',
-  ban: 'Ban from MINTER',
+  kick: 'Kick',
+  ban: 'Ban',
   cancelBan: 'Lift a ban',
   addAdmin: 'Make a Minter Admin',
   removeAdmin: 'Remove a Minter Admin',
@@ -107,7 +110,7 @@ export function isMinterGroupChange(tx: Pick<TxRow, 'type' | 'groupId'>): boolea
 const OTHER_GROUP_LABEL: Record<DecisionKind, string> = {
   invite: 'Invite to a group',
   cancelInvite: 'Cancel a group invite',
-  kick: 'Remove from a group',
+  kick: 'Kick from a group',
   ban: 'Ban from a group',
   cancelBan: 'Lift a group ban',
   addAdmin: 'Make a group admin',

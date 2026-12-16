@@ -47,7 +47,7 @@ async function openPage(persona: string, more?: (world: World) => void) {
 
 const card = (name: RegExp) => screen.getByRole('article', { name });
 
-/** + Propose → Remove a member, for Leo Learner (a page of its own). */
+/** + Propose → Kick a member, for Leo Learner (a page of its own). */
 async function openRemoval() {
   const rendered = await renderPage(<ProposePage />, {
     persona: 'admin',
@@ -55,14 +55,14 @@ async function openRemoval() {
     route: '/propose/:kind',
     setup: (world) => serveAdminPolls(world, 'admin'),
   });
-  await screen.findByRole('heading', { level: 1, name: 'Remove a member' }, T);
+  await screen.findByRole('heading', { level: 1, name: 'Kick a member' }, T);
   return rendered;
 }
 
 describe('on the cards', () => {
   it('a Minter Admin reads the proposer’s note under the reason, and only the proposer’s', async () => {
     const { notes } = await openPage('admin');
-    const kick = card(/Remove from MINTER, Kai Target/);
+    const kick = card(/Kick, Kai Target/);
     expect(await within(kick).findByText(notes.texts.kickNote, {}, T)).toBeVisible();
     expect(within(kick).getByText('For the Minter Admins only')).toBeVisible();
     expect(within(kick).getByText(/^By/).textContent).toContain('Admin E');
@@ -73,9 +73,7 @@ describe('on the cards', () => {
     const invite = card(/Add to MINTER, bob\+builder/);
     expect(await within(invite).findByText(notes.texts.nominationNote, {}, T)).toBeVisible();
     // A ban whose proposer wrote none shows nothing.
-    expect(
-      within(card(/Ban from MINTER, Ben Target/)).queryByText('For the Minter Admins only')
-    ).toBeNull();
+    expect(within(card(/Ban, Ben Target/)).queryByText('For the Minter Admins only')).toBeNull();
     // One shared list of notes, not a search per card.
     expect(
       fetchCallsFor('/arbitrary/resources/searchsimple').filter((p) =>
@@ -86,7 +84,7 @@ describe('on the cards', () => {
 
   it('anyone else sees no note, and nothing encrypted is read for them', async () => {
     const { notes } = await openPage('nominator');
-    const kick = card(/Remove from MINTER, Kai Target/);
+    const kick = card(/Kick, Kai Target/);
     await within(kick).findByText(/Not minting for 6 months/, {}, T);
     expect(within(kick).queryByText(notes.texts.kickNote)).toBeNull();
     expect(screen.queryByText('For the Minter Admins only')).toBeNull();
@@ -136,7 +134,7 @@ describe('from Propose', () => {
     await u.type(noteBox, 'Offline since March; asked twice.');
     await u.click(screen.getByRole('button', { name: SUBMIT_LABEL.kick.named('Leo Learner') }));
 
-    const hub = await screen.findByRole('dialog', { name: /Remove from MINTER: Leo Learner/ }, T);
+    const hub = await screen.findByRole('dialog', { name: /Kick: Leo Learner/ }, T);
     expect(
       within(hub).getByText('Step 3 of 3: Add your note for the Minter Admins, encrypted')
     ).toBeVisible();
@@ -165,7 +163,7 @@ describe('from Propose', () => {
     await within(form).findByText('Nothing stops this proposal.', {}, T);
     await u.type(within(form).getByRole('textbox', { name: 'Reason' }), 'Not minting');
     await u.click(screen.getByRole('button', { name: SUBMIT_LABEL.kick.named('Leo Learner') }));
-    const hub = await screen.findByRole('dialog', { name: /Remove from MINTER: Leo Learner/ }, T);
+    const hub = await screen.findByRole('dialog', { name: /Kick: Leo Learner/ }, T);
     expect(within(hub).getByText('Step 2 of 2: Approve it')).toBeVisible();
     expect(within(hub).queryByText(/Add your note/)).toBeNull();
   });

@@ -37,11 +37,11 @@ export const MEMBER_EXPLANATION =
 export const OUTSIDE_EXPLANATION =
   'Not in the MINTER group, so it doesn’t mint. To join, a level 5+ minter nominates it and the Minter Admins approve.';
 export const FORMER_EXPLANATION =
-  'It was in the MINTER group and isn’t now: it left, or the Minter Admins removed it.';
+  'It was in the MINTER group and isn’t now: it left, or the Minter Admins kicked or banned it.';
 export const BANNED_EXPLANATION =
   'The Minter Admins banned it from the MINTER group: it can’t join while the ban lasts.';
 export const ADMIN_EXPLANATION =
-  'A Minter Admin: one of the community-elected admins of the MINTER group, who add and remove minters together, by group approval.';
+  'A Minter Admin: one of the community-elected admins of the MINTER group, who add, kick and ban minters together, by group approval.';
 export const DEV_ADMIN_EXPLANATION =
   'A Dev Admin: an admin of the Dev group, which looks after Core’s updates. Separate from the Minter Admins.';
 export const MINTING_EXPLANATION =

@@ -163,7 +163,7 @@ describe('Decisions: Approve and Reject', () => {
 describe('Decisions: rejections on the cards', () => {
   it('shows who rejected, who had approved first, and rejections against the target', async () => {
     await openPage('learner', (world) => addRejections(world));
-    const kick = await screen.findByRole('article', { name: /Remove from MINTER, Kai Target/ });
+    const kick = await screen.findByRole('article', { name: /Kick, Kai Target/ });
     expect(within(kick).getByRole('img', { name: '1 of 8 approvals' })).toBeInTheDocument();
     const rejected = within(kick).getByRole('list', { name: 'Rejected by 2 Minter Admins' });
     expect(within(rejected).getAllByRole('listitem')).toHaveLength(2);
@@ -174,14 +174,17 @@ describe('Decisions: rejections on the cards', () => {
       )
     ).toBeVisible();
     // A rejection still on its way.
-    const ban = card(/Ban from MINTER, Ben Target/);
+    const ban = card(/Ban, Ben Target/);
     expect(within(ban).getByRole('heading', { name: /^Rejected/ })).toHaveTextContent(
       '(+1 confirming)'
     );
     expect(within(ban).getByText('confirming…')).toBeInTheDocument();
-    // Enough rejections: Core ends it.
+    // Enough rejections: Core ends it. Its section's header says so, for its one card.
     const lift = card(/^Lift a ban/);
-    expect(within(lift).getByText('Enough rejections')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Lift a ban · 1' })).getByText('Enough rejections')
+    ).toBeInTheDocument();
+    expect(within(lift).queryByText('Enough rejections')).toBeNull();
     expect(
       within(lift).getByText(
         'Enough rejections: Core ends it as rejected in the next block. It can be proposed again.'
@@ -205,7 +208,7 @@ describe('Decisions: rejections on the cards', () => {
         approval: false,
       });
     });
-    const kick = await screen.findByRole('article', { name: /Remove from MINTER, Kai Target/ });
+    const kick = await screen.findByRole('article', { name: /Kick, Kai Target/ });
     expect(within(kick).getByText('You rejected')).toBeInTheDocument();
     expect(
       within(kick).getByText(/You rejected this\. Approving replaces your rejection/)

@@ -52,7 +52,7 @@ export const MARK_KIND_LABELS: ReadonlyArray<{ kind: MarkKind; label: string }> 
   { kind: 'asked', label: 'Asked to join MINTER' },
   { kind: 'nominated', label: 'Nominated' },
   { kind: 'declined', label: 'Join request declined' },
-  { kind: 'removed', label: 'Removed from MINTER' },
+  { kind: 'removed', label: 'Kicked from MINTER' },
   { kind: 'banned', label: 'Banned from MINTER' },
   { kind: 'unbanned', label: 'Ban lifted' },
   { kind: 'left', label: 'Left MINTER' },

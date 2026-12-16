@@ -51,7 +51,7 @@ describe('Decisions: the target changed since the last visit', () => {
       'This decision now has enough approvals because of it, so Core applies it without a new approval:'
     );
     const link = within(alert).getByRole('link', {
-      name: 'Remove from MINTER: Kai Target, 9 of 9',
+      name: 'Kick: Kai Target, 9 of 9',
     });
     expect(link).toHaveAttribute(
       'href',

@@ -5,7 +5,7 @@
  * numbers. Every address and name is made up.
  *
  * What it adds (world.activity lists it for tests):
- * - invites, removals, bans, a lifted ban and a cancelled invite, decided by
+ * - invites, kicks, bans, a lifted ban and a cancelled invite, decided by
  *   eight signatures (approved) or left to expire, signed by the current
  *   admins at different paces (Avery almost always, Dex rarely);
  * - two former admins, Fern (removed 12 days ago) and Gus (100 days ago),

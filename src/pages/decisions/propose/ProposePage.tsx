@@ -1,5 +1,5 @@
 /**
- * + Propose → Remove a member, Decline a join request, Ban an account, Make a
+ * + Propose → Kick a member, Decline a join request, Ban an account, Make a
  * Minter Admin, Remove a Minter Admin, Lift a ban, Cancel an approved
  * invite: a page each, in the style of Propose nomination (Simon,
  * 2026-10-18: "Make all of these "+ Propose" windows in the style of the
@@ -13,7 +13,7 @@
  *    typing (MemberSearch.tsx), then the person picked, with their level,
  *    blocks minted and place in MINTER and the same check the write runs
  *    before Hub opens (proposeKinds.ts → checkSubject); Change goes back.
- * 2. Why (a removal, a ban, a decline): the reason everyone sees; How long
+ * 2. Why (a kick, a ban, a decline): the reason everyone sees; How long
  *    (a ban).
  * 3. For the Minter Admins (optional): a note encrypted to them, one more
  *    Hub step once the proposal is in.

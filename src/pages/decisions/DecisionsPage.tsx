@@ -29,7 +29,7 @@
  * nomination is; the stale invites are Cancel an approved invite's list
  * now). Doing nothing lets a decision expire. Everyone else follows
  * along, comments, and votes Yes or No (advisory, a QDN record) on
- * nominations, removals, bans and new Minter Admins, as on Nominations.
+ * nominations, kicks, bans and new Minter Admins, as on Nominations.
  *
  * The target moves with the admin count (rules/targetShift.ts): an admin
  * change says what it would do to every waiting decision, a decision it
@@ -76,7 +76,7 @@ import { useConsideringFor } from '../../hooks/useConsidering';
 import { useChangedSinceMount } from '../../hooks/useChangedSinceMount';
 import { NominationCard } from '../../components/nomination/NominationCard';
 import { RefreshButton } from '../../components/common/RefreshButton';
-import { Card, Section } from '../../components/common/Section';
+import { Card, DecisionPhaseChip, Section } from '../../components/common/Section';
 import {
   CardSkeleton,
   EmptyState,
@@ -110,7 +110,9 @@ import {
   decisionGroup,
   decisionGroupId,
   groupDecisions,
+  sectionHeading,
   type DecisionGroup,
+  type SectionHeading,
 } from './decisionGroups';
 import { SECTION_ICON, sectionAccent, type SectionAccent } from './sectionAccents';
 import { displayName, formatCount, plural } from '../../utils/format';
@@ -385,15 +387,24 @@ function DecisionsQueue() {
       </Button>
     </Box>
   ) : null;
-  // By type: the shown decisions (Hide already voted on applies), each type in queue order.
-  const groups = groupDecisions(shown);
+  // By type: the shown decisions (Hide already voted on applies), each type in queue order,
+  // its section saying once what its cards share (their title, their phase).
+  const groups = groupDecisions(shown).map((g) => {
+    const heading = sectionHeading(g);
+    return { ...g, label: heading.label, heading };
+  });
   // In one queue (Most urgent first) each card keeps its kind's colour; By type's sections give it.
+  // A card's phase chip is left out where its section already says it (Simon, 2026-12-15: "no
+  // need to repeat it twice"): By type's header when its cards share it; in one queue, the
+  // section's title, Collecting approvals (the chip of open and early decisions).
   const collectingCard =
-    (now: ChainNow, coloured = false) =>
+    (now: ChainNow, coloured = false, heading?: SectionHeading) =>
     (d: Decision) => (
       <DecisionCard
         key={d.signature}
         accent={coloured ? accentOf(decisionGroup(d)) : undefined}
+        titleAbove={heading?.sharedTitle}
+        phaseAbove={heading ? heading.phase !== null : d.phase === 'open' || d.phase === 'early'}
         decision={d}
         now={now}
         myPublicKey={myKey}
@@ -647,7 +658,7 @@ function DecisionsQueue() {
                 <Alert severity="info" role="note">
                   Only Minter Admins approve or reject decisions. Here you can follow each one: who
                   proposed it, who has approved or rejected it, and how long is left. Each needs{' '}
-                  {needed} Minter Admin approvals. On a nomination, a removal, a ban or a new Minter
+                  {needed} Minter Admin approvals. On a nomination, a kick, a ban or a new Minter
                   Admin you can vote Yes or No and comment, so the Minter Admins see how the
                   community feels.
                 </Alert>
@@ -728,10 +739,15 @@ function DecisionsQueue() {
                           count={g.decisions.length}
                           accent={accentOf(g.key)}
                           icon={<Icon />}
+                          badge={
+                            g.heading.phase ? (
+                              <DecisionPhaseChip phase={g.heading.phase} />
+                            ) : undefined
+                          }
                           id={`${decisionGroupId(g.key)}-section`}
                           flow={CARD_COLUMN}
                         >
-                          {g.decisions.map(collectingCard(data.now))}
+                          {g.decisions.map(collectingCard(data.now, false, g.heading))}
                         </Section>
                       </Box>
                     );
@@ -798,6 +814,7 @@ function DecisionsQueue() {
                       // The whole reason, as on a decision card (Simon, 2026-12-14).
                       hideNotes
                       comments
+                      stateAbove
                       actions={
                         isAdmin ? (
                           <>
@@ -845,6 +862,8 @@ function DecisionsQueue() {
                     <DecisionCard
                       key={d.signature}
                       accent={accentOf(decisionGroup(d))}
+                      // The section's title says it; an expired one keeps its chip.
+                      phaseAbove={d.phase === 'tooLate'}
                       decision={d}
                       now={data.now}
                       myPublicKey={myKey}

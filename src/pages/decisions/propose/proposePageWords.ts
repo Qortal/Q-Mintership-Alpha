@@ -33,7 +33,7 @@ export const PICK_FIRST: Record<ProposeKind, string> = {
 /** The submit button: short, and with the name where there is room. */
 export const SUBMIT_LABEL: Record<ProposeKind, { short: string; named: (name: string) => string }> =
   {
-    kick: { short: 'Propose removal', named: (n) => `Propose removing ${n}` },
+    kick: { short: 'Propose kick', named: (n) => `Propose kicking ${n}` },
     decline: { short: 'Propose decline', named: (n) => `Propose declining ${n}` },
     ban: { short: 'Propose ban', named: (n) => `Propose banning ${n}` },
     addAdmin: { short: 'Propose Minter Admin', named: (n) => `Propose ${n} as Minter Admin` },
@@ -52,7 +52,7 @@ export const SUBMIT_LABEL: Record<ProposeKind, { short: string; named: (name: st
 export const ONCE_IT_PASSES: Record<ProposeKind, string> = {
   kick: 'Once it passes they leave MINTER. They keep their level, and can be nominated again.',
   decline: 'Once it passes their join request is gone. They can send a new join request later.',
-  ban: 'Once it passes they are banned from MINTER for as long as you set, or until the Minter Admins lift it. A ban also removes a member.',
+  ban: 'Once it passes they are banned from MINTER for as long as you set, or until the Minter Admins lift it. A ban also takes a member out of MINTER.',
   addAdmin: 'Once it passes they approve or reject decisions too.',
   removeAdmin: 'Once it passes they are no longer a Minter Admin. They stay a MINTER member.',
   cancelBan: 'Once it passes the ban is lifted, and they can be nominated again.',

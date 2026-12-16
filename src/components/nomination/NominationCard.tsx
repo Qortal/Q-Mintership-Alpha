@@ -60,6 +60,8 @@ export interface NominationCardProps {
   comments?: boolean | 'open';
   /** The nominee's own view (their Home, their own page): rejections said gently. */
   forNominee?: boolean;
+  /** Its section's title already says its state (Waiting for a Minter Admin): no chip. */
+  stateAbove?: boolean;
 }
 
 const ENDED_TEXT: Partial<Record<NominationState, string>> = {
@@ -80,10 +82,13 @@ export function NominationCard({
   copyLink = true,
   comments,
   forNominee,
+  stateAbove = false,
 }: NominationCardProps) {
   const tally = n.decision?.tally ?? null;
   const window = n.decision?.window ?? null;
   const by = n.nomination?.publisher;
+  // They asked to join: Ready to mint, beside the state (or alone, when its section says it).
+  const ready = n.hasJoinRequest && (n.state === 'waiting' || n.state === 'signing');
   const supporters = n.supporters.map((s) => s.publisher);
   const notes =
     compact || hideNotes
@@ -136,23 +141,25 @@ export function NominationCard({
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
           {hideNominee ? null : <PersonChip address={n.nominee} name={nominee.name} size={40} />}
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-            <NominationStateChip state={n.state} />
-            {n.hasJoinRequest && (n.state === 'waiting' || n.state === 'signing') ? (
-              <Typography
-                variant="body2"
-                sx={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 0.5,
-                  color: readable('success'),
-                }}
-              >
-                <CheckCircleOutlineOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
-                {READY_LABEL}
-              </Typography>
-            ) : null}
-          </Box>
+          {!stateAbove || ready ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+              {stateAbove ? null : <NominationStateChip state={n.state} />}
+              {ready ? (
+                <Typography
+                  variant="body2"
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.5,
+                    color: readable('success'),
+                  }}
+                >
+                  <CheckCircleOutlineOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
+                  {READY_LABEL}
+                </Typography>
+              ) : null}
+            </Box>
+          ) : null}
         </Box>
         {tally && n.state === 'signing' ? (
           <ProgressRing

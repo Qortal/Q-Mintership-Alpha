@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Typography } from '@mui/material';
+import { visuallyHidden } from '@mui/utils';
 import TravelExploreOutlinedIcon from '@mui/icons-material/TravelExploreOutlined';
 import { CopyLinkButton } from '../../components/common/CopyLinkButton';
 import { PersonChip } from '../../components/common/Person';
@@ -318,6 +319,7 @@ function LinkView({
     content = (
       <PendingView
         tx={link.tx}
+        decline={link.decline}
         signature={signature}
         since={linkLoadedAt}
         linkError={linkError}
@@ -367,7 +369,8 @@ function UnusualView({ tx }: { tx: TxRow }) {
   const subject = decisionSubject(tx);
   return (
     <Card sx={{ display: 'flex', flexDirection: 'column', gap: 1, borderColor: 'warning.main' }}>
-      <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
+      {/* The page's header names it: the card's title is for screen readers. */}
+      <Typography component="h3" sx={visuallyHidden}>
         {decisionTitle({
           kind: decisionKind(tx),
           subject,
@@ -432,6 +435,7 @@ function MoreLinks({ tx, nominator = null }: { tx: TxRow; nominator?: string | n
 /** Still collecting signatures: the queue's own card, live, with Sign for Minter Admins. */
 function PendingView({
   tx,
+  decline = false,
   signature,
   since,
   linkError,
@@ -439,6 +443,8 @@ function PendingView({
   open,
 }: {
   tx: TxRow;
+  /** A kick that declines a join request (data/decisionLink.ts). */
+  decline?: boolean;
   signature: string;
   /** When the link was read: a queue read after it that no longer lists it means it was decided. */
   since: number;
@@ -490,7 +496,7 @@ function PendingView({
     return (
       <Section title={NOT_DECIDED} id="decision-card">
         {!gone ? (
-          <NotInQueue tx={tx} />
+          <NotInQueue tx={tx} decline={decline} />
         ) : linkError ? (
           <ErrorState
             compact
@@ -560,6 +566,9 @@ function PendingView({
           impact={impactIn(shift, decision)}
           risk={riskIn(shift, decision)}
           labelOf={labelOf}
+          // The header names it ("Kick: <name>") and copies its link, so the card repeats
+          // neither (Simon, 2026-12-16).
+          titleAbove
           copyLink={false}
           commentsOpen
         />
@@ -577,18 +586,20 @@ function PendingView({
 }
 
 /** Waiting, but the node's queue doesn't list it yet (it was sent a moment ago). */
-function NotInQueue({ tx }: { tx: TxRow }) {
+function NotInQueue({ tx, decline }: { tx: TxRow; decline: boolean }) {
   const subject = decisionSubject(tx);
   return (
     <Card sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+      {/* The page's header names it: the card's title is for screen readers. */}
+      <Typography component="h3" sx={visuallyHidden}>
+        {decisionTitle({
+          kind: decisionKind(tx),
+          subject,
+          creatorAddress: tx.creatorAddress ?? null,
+          decline,
+        })}
+      </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-        <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
-          {decisionTitle({
-            kind: decisionKind(tx),
-            subject,
-            creatorAddress: tx.creatorAddress ?? null,
-          })}
-        </Typography>
         <ToneChip size="small" color="primary" label={OUTCOME_LABEL.pending} />
       </Box>
       {subject ? <PersonChip address={subject} size={40} /> : null}

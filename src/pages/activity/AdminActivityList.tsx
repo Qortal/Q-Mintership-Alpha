@@ -235,7 +235,7 @@ function tenureText(row: AdminActivity, ctx: RowContext): string {
 const PROPOSAL_WORDS: Record<DecisionKind, [string, string]> = {
   invite: ['invite', 'invites'],
   cancelInvite: ['invite cancelled', 'invites cancelled'],
-  kick: ['removal', 'removals'],
+  kick: ['kick', 'kicks'],
   ban: ['ban', 'bans'],
   cancelBan: ['ban lifted', 'bans lifted'],
   addAdmin: ['admin added', 'admins added'],
@@ -243,7 +243,7 @@ const PROPOSAL_WORDS: Record<DecisionKind, [string, string]> = {
   other: ['other change', 'other changes'],
 };
 
-/** "2 invites, 1 removal". */
+/** "2 invites, 1 kick". */
 function proposedText(row: AdminActivity): string {
   const kinds = Object.entries(row.proposedByKind) as Array<[DecisionKind, number]>;
   return kinds

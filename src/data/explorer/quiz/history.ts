@@ -192,7 +192,7 @@ const FIRSTS: readonly First[] = [
   },
   {
     type: 'GROUP_KICK',
-    noun: 'removal from a group',
+    noun: 'group kick',
     id: 'group',
     question: 'Which group was it from?',
     placeholder: 'A group’s name or number',

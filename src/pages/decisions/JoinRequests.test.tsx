@@ -96,7 +96,7 @@ describe('Requested to join MINTER Group', () => {
     // Kit was a member once: the row says so, from their MINTER history.
     expect(
       await within(kit).findByText(
-        'Former member: removed from MINTER on 26 Aug 2026',
+        'Former member: kicked from MINTER on 26 Aug 2026',
         {},
         { timeout: 4000 }
       )
@@ -275,10 +275,10 @@ describe('Requested to join MINTER Group', () => {
     ).toBeInTheDocument();
     expect(
       await within(await row('Kit Kicked')).findByText(
-        'Former member: removed from MINTER on 26 Aug 2026'
+        'Former member: kicked from MINTER on 26 Aug 2026'
       )
     ).toBeInTheDocument();
-    // A kick stays "removed from MINTER"; a ban that ended says so, with its end.
+    // A kick stays "kicked from MINTER"; a ban that ended says so, with its end.
     expect(
       await within(await row('Bram Banned')).findByText(
         `Former member: banned, ban ended on ${formatDate(banEnded)}`
@@ -325,7 +325,7 @@ describe('Requested to join MINTER Group', () => {
     const dee = await row(DECLINED.name);
     expect(
       await within(await row('Kit Kicked')).findByText(
-        'Former member: removed from MINTER on 26 Aug 2026',
+        'Former member: kicked from MINTER on 26 Aug 2026',
         {},
         { timeout: 4000 }
       )

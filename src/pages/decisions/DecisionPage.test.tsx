@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
-import { HubThemeProvider } from '../../hub-theme';
+import { alpha } from '@mui/material/styles';
+import { HubThemeProvider, createAppTheme, readHostMode, readStoredUiTheme } from '../../hub-theme';
 import { THEME_STORAGE_KEY, themeConfig } from '../../theme/qplus-theme';
 import { renderPage } from '../../test/render';
 import { fetchCalls } from '../../test/setup';
@@ -15,6 +16,7 @@ import { invalidate } from '../../data/query';
 import { addDecidedSignatures } from '../../../e2e/world.mjs';
 import DecisionPage from './DecisionPage';
 import DecisionsPage from './DecisionsPage';
+import { sectionAccent, type SectionAccent } from './sectionAccents';
 
 afterEach(() => vi.useRealTimers());
 
@@ -290,6 +292,25 @@ describe('A decision’s own page: decided', () => {
       `/explorer/account/${ADDR.kicked}/mintership`
     );
     expect(screen.queryByRole('link', { name: 'Compare nominee and nominator' })).toBeNull();
+  });
+});
+
+// Simon, 2026-12-16: a shared link shows what it is, "the red Kick background, just like it shows
+// in decisions, and for other options too".
+describe('A decision’s own page: its kind’s colour', () => {
+  const KINDS: Array<[string, string, (world: World) => string, SectionAccent, string]> = [
+    ['a kick', 'Not decided yet', pendingOf('GROUP_KICK'), 'kick', 'PersonRemoveOutlinedIcon'],
+    ['a ban', 'Not decided yet', pendingOf('GROUP_BAN'), 'ban', 'BlockOutlinedIcon'],
+    ['a decided invite', 'Decided', addDecidedSignatures, 'invite', 'PersonAddAlt1OutlinedIcon'],
+  ];
+  it.each(KINDS)('shows %s in its Decisions section’s colour and icon', async (...kind) => {
+    const [, title, pick, key, icon] = kind;
+    await open('learner', pick);
+    const section = await screen.findByRole('region', { name: title }, T);
+    const theme = createAppTheme(readStoredUiTheme(THEME_STORAGE_KEY), readHostMode(), themeConfig);
+    expect(getComputedStyle(section).borderLeftColor).toBe(alpha(sectionAccent(theme, key), 0.6));
+    const header = section.firstElementChild as HTMLElement;
+    expect(within(header).getByTestId(icon)).toBeInTheDocument();
   });
 });
 

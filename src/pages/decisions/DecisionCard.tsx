@@ -38,12 +38,8 @@ import { CommentsSection } from '../../components/comments/CommentsSection';
 import { AdminNote } from '../../components/decision/AdminNote';
 import { decisionNoteTarget } from '../../data/adminNotes';
 import { AnswerChip, SigningClock } from '../../components/decision/DecisionParts';
-import {
-  AnswerColumns,
-  type AnswerPerson,
-  type ColumnAction,
-} from '../../components/decision/AnswerColumns';
-import { tallyPeople } from '../../components/decision/answerPeople';
+import { AnswerColumns, type ColumnAction } from '../../components/decision/AnswerColumns';
+import { tallyPeople, withConsidering } from '../../components/decision/answerPeople';
 import {
   consideringColumnAction,
   type ConsideringRequest,
@@ -240,16 +236,18 @@ export function DecisionCard(props: DecisionCardProps) {
   // A proposal's votes say what they are on: its title with the name.
   const voteHeading = proposalVotes ? `${title}: ${subject.label}` : undefined;
   const voted = votes.tally.yes.length + votes.tally.no.length > 0;
-  const { approved: approvedPeople, rejected: rejectedPeople } = tallyPeople(tally, (address) =>
-    adminNames.has(address) ? adminNames.get(address) : undefined
+  const {
+    approved: approvedPeople,
+    rejected: rejectedPeople,
+    considering: consideringPeople,
+  } = withConsidering(
+    tallyPeople(tally, (address) =>
+      adminNames.has(address) ? adminNames.get(address) : undefined
+    ),
+    considering.people
   );
-  const consideringPeople: AnswerPerson[] = considering.people.map((p) => ({
-    address: p.address,
-    name: p.name,
-    note: p.note,
-  }));
   const answered = approvedPeople.length + rejectedPeople.length + consideringPeople.length > 0;
-  const badges = answerBadges(approvedPeople, rejectedPeople, consideringPeople);
+  const badges = answerBadges(approvedPeople, rejectedPeople, considering.people);
   const consider = (mode: ConsideringRequest['mode']) =>
     considering.publishTarget &&
     onConsider?.({

@@ -28,13 +28,8 @@ import { useConsideringFor } from '../../hooks/useConsidering';
 import { useCommunityVoter, useCommunityVotes } from '../../hooks/useCommunityVotes';
 import { takesVotes } from '../../rules/communityVotes';
 import { useInView } from '../../hooks/useInView';
-import {
-  AnswerColumns,
-  type AnswerColumnKey,
-  type AnswerPerson,
-  type ColumnAction,
-} from '../decision/AnswerColumns';
-import { tallyPeople } from '../decision/answerPeople';
+import { AnswerColumns, type AnswerColumnKey, type ColumnAction } from '../decision/AnswerColumns';
+import { tallyPeople, withConsidering } from '../decision/answerPeople';
 import { nominationPath } from '../../routes/paths';
 import { Countdown } from '../common/Countdown';
 import { CopyLinkButton } from '../common/CopyLinkButton';
@@ -123,12 +118,12 @@ export function NominationCard({
   const voted = votes.tally.yes.length + votes.tally.no.length > 0;
   // The Minter Admins' answers so far: while it collects approvals, or while it waits for
   // the first one with someone considering it; always where the headings are the viewer's buttons.
-  const answers = tallyPeople(n.state === 'signing' ? tally : null);
-  const consideringPeople: AnswerPerson[] = considering.people.map((p) => ({
-    address: p.address,
-    name: p.name,
-    note: p.note,
-  }));
+  // An admin who answered and is reconsidering shows once, under that answer.
+  const answers = withConsidering(
+    tallyPeople(n.state === 'signing' ? tally : null),
+    considering.people
+  );
+  const consideringPeople = answers.considering;
   const answering = Boolean(columnActions && Object.values(columnActions).some((action) => action));
   const showAnswers =
     (n.state === 'signing' || n.state === 'waiting') &&

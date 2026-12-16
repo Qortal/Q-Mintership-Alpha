@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { answerBadges, tallyBadges } from './answerBadges';
 
 describe('answer badges on comments', () => {
-  it('shows the answer that is newest: on its way over confirmed, Considering over both', () => {
+  it('shows the answer that is newest: on its way over confirmed; Considering marks an answer', () => {
     const badges = answerBadges(
       [{ address: 'A' }, { address: 'B' }, { address: 'C', confirming: true }],
       [{ address: 'C' }, { address: 'B', confirming: true }, { address: 'D' }],
-      [{ address: 'D' }]
+      [{ address: 'D' }, { address: 'E' }]
     );
     expect(Object.fromEntries(badges)).toEqual({
       A: { kind: 'approved' },
       B: { kind: 'rejected', confirming: true },
       C: { kind: 'approved', confirming: true },
-      D: { kind: 'considering' },
+      // Rejected, then marked as reconsidering: the rejection still counts.
+      D: { kind: 'rejected', label: 'Rejected, reconsidering' },
+      E: { kind: 'considering' },
     });
   });
 

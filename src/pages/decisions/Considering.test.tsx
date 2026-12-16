@@ -3,7 +3,14 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderPage, type RenderPageOptions } from '../../test/render';
 import { ADDR } from '../../test/world';
-import { addConsidering, addDoubles } from '../../../e2e/world.mjs';
+import {
+  MS_PER_BLOCK,
+  NOW,
+  TIP,
+  addConsidering,
+  addDoubles,
+  fakeAddress,
+} from '../../../e2e/world.mjs';
 import { base58Encode } from '../../qortal/base58';
 import { fetchCallsFor, mockQortalRequest, qortalCallsFor } from '../../test/setup';
 import HomePage from '../home/HomePage';
@@ -234,7 +241,7 @@ describe('Considering again after a rejection', () => {
     ).toHaveTextContent('publishing…');
   }, 20_000);
 
-  it('a record from before the rejection stays hidden; one from after shows', async () => {
+  it('a record from before the rejection stays hidden; one from after shows under the rejection', async () => {
     await openDecisions('admin', (world) => {
       consideringKick(world, 60_000);
       answerKick(world, false, 120_000);
@@ -251,9 +258,13 @@ describe('Considering again after a rejection', () => {
       consideringKick(world, 180_000);
     });
     kick = screen.getByRole('article', { name: KICK });
-    expect(await within(kick).findByRole('list', { name: /^Considering: / }, T)).toHaveTextContent(
-      'Avery Admin'
-    );
+    // Once, under the rejection, which still counts: marked, with the note; not in Considering too.
+    await within(kick).findByText('reconsidering', {}, T);
+    expect(
+      within(kick).getByRole('list', { name: 'Rejected by 1 Minter Admin' })
+    ).toHaveTextContent(/Avery Admin.*reconsidering.*Looking again\./);
+    expect(within(kick).queryByRole('list', { name: /^Considering: / })).toBeNull();
+    expect(within(kick).getByText('Nobody')).toBeVisible();
     // The column's heading (for screen readers), and the same heading as the admin's button.
     expect(within(kick).getAllByText('Considering')).toHaveLength(2);
     expect(within(kick).getByRole('button', { name: /^No longer considering: / })).toBeVisible();
@@ -312,6 +323,37 @@ describe('Considering for the nominee and on Minter Profiles', () => {
     expect(
       await screen.findByText(/^2 Minter Admins are considering: they’ve looked at it/, {}, T)
     ).toBeVisible();
+  });
+
+  it("the nominee's Home counts an admin reconsidering their rejection under the rejection", async () => {
+    await renderPage(<HomePage />, {
+      persona: 'nominatedSigning',
+      setup: (world) => {
+        addConsidering(world);
+        // Admin K rejected about 4 hours ago, before their Considering record (3 hours ago).
+        const invite = world.pending.find(
+          (t: { invitee?: string }) => t.invitee === ADDR.nominatedSigning
+        );
+        const adminK = fakeAddress('admin-10');
+        const h = TIP - 200;
+        world.approvals.push({
+          type: 'GROUP_APPROVAL',
+          timestamp: NOW - (TIP - h) * MS_PER_BLOCK - 5_000,
+          signature: base58Encode(new Uint8Array(64).fill(77)),
+          txGroupId: 0,
+          blockHeight: h,
+          approvalStatus: 'NOT_REQUIRED',
+          creatorAddress: adminK,
+          adminPublicKey: world.accounts.get(adminK).publicKey,
+          pendingSignature: invite.signature,
+          approval: false,
+        });
+      },
+    });
+    expect(
+      await screen.findByText(/^1 Minter Admin is considering: they’ve looked at it/, {}, T)
+    ).toBeVisible();
+    expect(screen.queryByText(/^2 Minter Admins are considering/)).toBeNull();
   });
 
   it("a person's page shows who is considering their nomination", async () => {

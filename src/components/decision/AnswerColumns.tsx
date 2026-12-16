@@ -10,8 +10,9 @@
  * An answer still on its way shows in its column, faded, with "confirming…"
  * (until then the one it replaces, if any, still counts in the other); a
  * rejection from an admin who had approved first says so; a Considering
- * note shows under its name. The signed-in person's own entry has a green
- * tick beside their name (Simon, 2026-10-18: "when user already approved or
+ * note shows under its name. An admin who answered and then marked it
+ * again shows once, under their answer, "reconsidering" (answerPeople.ts).
+ * The signed-in person's own entry has a green tick beside their name (Simon, 2026-10-18: "when user already approved or
  * voted please show a green tick next to his name"). With `phoneLimit`, a phone shows that many
  * people per column ("+5 more" under the rest) and one Show all for them.
  *
@@ -44,6 +45,8 @@ export interface AnswerPerson {
   hadApproved?: boolean;
   /** An approval after their own rejection. */
   hadRejected?: boolean;
+  /** Marked as considering again after this answer, which still counts (answerPeople.ts). */
+  reconsidering?: boolean;
   /** A Considering note. */
   note?: string | null;
 }
@@ -470,6 +473,7 @@ function personNote(p: AnswerPerson): ReactNode {
   if (p.confirming) parts.push('confirming…');
   if (p.hadApproved) parts.push('approved first');
   if (p.hadRejected) parts.push('rejected first');
+  if (p.reconsidering) parts.push('reconsidering');
   if (!parts.length && !p.note) return undefined;
   return (
     <>

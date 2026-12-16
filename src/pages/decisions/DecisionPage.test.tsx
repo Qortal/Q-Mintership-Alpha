@@ -13,7 +13,7 @@ import { renderPage } from '../../test/render';
 import { fetchCalls } from '../../test/setup';
 import { ADDR, TIP, addOtherPending, type InstalledWorld } from '../../test/world';
 import { invalidate } from '../../data/query';
-import { addDecidedSignatures } from '../../../e2e/world.mjs';
+import { addDecidedSignatures, addDecline } from '../../../e2e/world.mjs';
 import DecisionPage from './DecisionPage';
 import DecisionsPage from './DecisionsPage';
 import { sectionAccent, type SectionAccent } from './sectionAccents';
@@ -119,7 +119,8 @@ describe('A decision’s own page: still waiting', () => {
         ).toBe(true),
       T
     );
-    expect(screen.getByRole('heading', { name: 'Decided' })).toHaveFocus();
+    // Its section is still named after it, now over how it ended.
+    expect(screen.getByRole('heading', { level: 2, name: 'Kick' })).toHaveFocus();
     expect(screen.queryByText(/doesn’t list it yet/)).toBeNull();
   });
 
@@ -296,21 +297,102 @@ describe('A decision’s own page: decided', () => {
 });
 
 // Simon, 2026-12-16: a shared link shows what it is, "the red Kick background, just like it shows
-// in decisions, and for other options too".
-describe('A decision’s own page: its kind’s colour', () => {
+// in decisions, and for other options too", named after it ("it should say Kick"), with every
+// kind's title right ("make sure other titles will be correct as well").
+describe('A decision’s own page: named and coloured by its kind', () => {
+  const declineOf = (ended: boolean) => (world: World) => {
+    const decline = addDecline(world);
+    return ended ? decline.declined.kick : decline.waiting.signature;
+  };
+  const stepDown = (world: World) => {
+    const remove = world.pending.find((t: { type: string }) => t.type === 'REMOVE_GROUP_ADMIN');
+    remove.creatorAddress = remove.admin;
+    return remove.signature as string;
+  };
+  const decidedOf = (type: string) => (world: World) =>
+    world.decided.find((t: { type: string }) => t.type === type).signature as string;
   const KINDS: Array<[string, string, (world: World) => string, SectionAccent, string]> = [
-    ['a kick', 'Not decided yet', pendingOf('GROUP_KICK'), 'kick', 'PersonRemoveOutlinedIcon'],
-    ['a ban', 'Not decided yet', pendingOf('GROUP_BAN'), 'ban', 'BlockOutlinedIcon'],
-    ['a decided invite', 'Decided', addDecidedSignatures, 'invite', 'PersonAddAlt1OutlinedIcon'],
+    ['a kick', 'Kick', pendingOf('GROUP_KICK'), 'kick', 'PersonRemoveOutlinedIcon'],
+    ['a ban', 'Ban', pendingOf('GROUP_BAN'), 'ban', 'BlockOutlinedIcon'],
+    [
+      'an invite',
+      'Add to MINTER',
+      pendingOf('GROUP_INVITE'),
+      'invite',
+      'PersonAddAlt1OutlinedIcon',
+    ],
+    ['a decline', 'Decline a join request', declineOf(false), 'decline', 'PersonOffOutlinedIcon'],
+    [
+      'a lifted ban',
+      'Lift a ban',
+      pendingOf('CANCEL_GROUP_BAN'),
+      'liftBan',
+      'LockOpenOutlinedIcon',
+    ],
+    [
+      'a cancelled invite',
+      'Cancel an approved invite',
+      pendingOf('CANCEL_GROUP_INVITE'),
+      'cancelInvite',
+      'CancelOutlinedIcon',
+    ],
+    [
+      'an admin’s own addition',
+      'Become a Minter Admin',
+      pendingOf('ADD_GROUP_ADMIN'),
+      'admins',
+      'AdminPanelSettingsOutlinedIcon',
+    ],
+    [
+      'an admin removal',
+      'Remove a Minter Admin',
+      pendingOf('REMOVE_GROUP_ADMIN'),
+      'admins',
+      'AdminPanelSettingsOutlinedIcon',
+    ],
+    [
+      'a step down',
+      'Step down as Minter Admin',
+      stepDown,
+      'admins',
+      'AdminPanelSettingsOutlinedIcon',
+    ],
+    [
+      'a decided invite',
+      'Add to MINTER',
+      addDecidedSignatures,
+      'invite',
+      'PersonAddAlt1OutlinedIcon',
+    ],
+    ['a decided kick', 'Kick', decidedOf('GROUP_KICK'), 'kick', 'PersonRemoveOutlinedIcon'],
+    ['a decided ban', 'Ban', decidedOf('GROUP_BAN'), 'ban', 'BlockOutlinedIcon'],
+    [
+      'a decided decline',
+      'Decline a join request',
+      declineOf(true),
+      'decline',
+      'PersonOffOutlinedIcon',
+    ],
+    [
+      'an unusual route',
+      'Become a Minter Admin',
+      (world) => world.unusual.signature as string,
+      'admins',
+      'AdminPanelSettingsOutlinedIcon',
+    ],
   ];
-  it.each(KINDS)('shows %s in its Decisions section’s colour and icon', async (...kind) => {
+  it.each(KINDS)('names %s’s section, in its colour and icon', async (...kind) => {
     const [, title, pick, key, icon] = kind;
-    await open('learner', pick);
+    await open('admin', pick);
     const section = await screen.findByRole('region', { name: title }, T);
+    // The same title as the page's header ("Kick: Kai Target"), and as Decisions' By type.
+    expect(screen.getByText(new RegExp(`^${title}: `))).toBeVisible();
     const theme = createAppTheme(readStoredUiTheme(THEME_STORAGE_KEY), readHostMode(), themeConfig);
     expect(getComputedStyle(section).borderLeftColor).toBe(alpha(sectionAccent(theme, key), 0.6));
     const header = section.firstElementChild as HTMLElement;
     expect(within(header).getByTestId(icon)).toBeInTheDocument();
+    // Waiting or ended, the card says which.
+    expect(screen.queryByText(/^(Not decided yet|Decided)$/)).toBeNull();
   });
 });
 

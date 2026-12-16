@@ -77,25 +77,35 @@ import { withMarkedName } from '../../components/common/markedText';
 /** The card's section heading (Section id "decision-card"), waiting or decided. */
 const CARD_HEADING_ID = 'decision-card-title';
 
-/** The section a waiting decision's card sits in (one that ended sits in "Decided"). */
-const NOT_DECIDED = 'Not decided yet';
-
-/** A Section's `accent` and `icon`. */
+/** A Section's `title`, `accent` and `icon`. */
 interface KindPanel {
+  title: string;
   accent: string;
   icon: ReactNode;
 }
 
 /**
- * The card's section in its kind's colour, with its icon, as Decisions' By
- * type draws that kind, so a shared link shows at a glance what it is
- * (Simon, 2026-12-16: "the red Kick background, just like it shows in
- * decisions, and for other options too"). Waiting or decided alike.
+ * The card's section as Decisions' By type draws a section of one card, so
+ * a shared link shows at a glance what it is (Simon, 2026-12-16: "the red
+ * Kick background, just like it shows in decisions, and for other options
+ * too"): named after the card's title ("it should say Kick"), in its kind's
+ * colour, with its icon. Waiting or decided alike: the card's chip says
+ * which (Collecting approvals, Approved, Expired…).
  */
 function kindPanel(theme: Theme, tx: TxRow, decline = false): KindPanel {
-  const key = decisionGroup({ kind: decisionKind(tx), decline });
+  const kind = decisionKind(tx);
+  const key = decisionGroup({ kind, decline });
   const Icon = SECTION_ICON[key];
-  return { accent: sectionAccent(theme, key), icon: <Icon /> };
+  return {
+    title: decisionTitle({
+      kind,
+      subject: decisionSubject(tx),
+      creatorAddress: tx.creatorAddress ?? null,
+      decline,
+    }),
+    accent: sectionAccent(theme, key),
+    icon: <Icon />,
+  };
 }
 
 export default function DecisionPage() {
@@ -333,7 +343,7 @@ function LinkView({
       ) : !viewerIsAdmin ? (
         <AdminsOnly />
       ) : (
-        <Section title={NOT_DECIDED} id="decision-card" {...kindPanel(theme, link.tx)}>
+        <Section id="decision-card" {...kindPanel(theme, link.tx)}>
           <UnusualView tx={link.tx} />
         </Section>
       );
@@ -356,7 +366,7 @@ function LinkView({
     );
     content = (
       <>
-        <Section title="Decided" id="decision-card" {...kindPanel(theme, link.tx, link.decline)}>
+        <Section id="decision-card" {...kindPanel(theme, link.tx, link.decline)}>
           {chain.data ? (
             <DecidedCard
               link={link}
@@ -520,7 +530,7 @@ function PendingView({
   }
   if (!decision)
     return (
-      <Section title={NOT_DECIDED} id="decision-card" {...panel}>
+      <Section id="decision-card" {...panel}>
         {!gone ? (
           <NotInQueue tx={tx} decline={decline} />
         ) : linkError ? (
@@ -573,7 +583,7 @@ function PendingView({
 
   return (
     <>
-      <Section title={NOT_DECIDED} id="decision-card" {...panel}>
+      <Section id="decision-card" {...panel}>
         <DecisionCard
           decision={decision}
           now={data.now}

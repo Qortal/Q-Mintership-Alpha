@@ -26,8 +26,8 @@ import { useConsideringFor } from '../../hooks/useConsidering';
 import { useCommunityVoter, useCommunityVotes } from '../../hooks/useCommunityVotes';
 import { takesVotes } from '../../rules/communityVotes';
 import { useInView } from '../../hooks/useInView';
-import { AnswerColumns, type AnswerPerson } from '../decision/AnswerColumns';
-import { tallyPeople } from '../decision/answerPeople';
+import { AnswerColumns } from '../decision/AnswerColumns';
+import { tallyPeople, withConsidering } from '../decision/answerPeople';
 import { nominationPath } from '../../routes/paths';
 import { Countdown } from '../common/Countdown';
 import { CopyLinkButton } from '../common/CopyLinkButton';
@@ -113,12 +113,11 @@ export function NominationCard({
   const voted = votes.tally.yes.length + votes.tally.no.length > 0;
   // The Minter Admins' answers so far: while it collects approvals, or while it waits for
   // the first one with someone considering it.
-  const answers = tallyPeople(n.state === 'signing' ? tally : null);
-  const consideringPeople: AnswerPerson[] = considering.people.map((p) => ({
-    address: p.address,
-    name: p.name,
-    note: p.note,
-  }));
+  const answers = withConsidering(
+    tallyPeople(n.state === 'signing' ? tally : null),
+    considering.people
+  );
+  const consideringPeople = answers.considering;
   const showAnswers =
     (n.state === 'signing' || n.state === 'waiting') &&
     answers.approved.length + answers.rejected.length + consideringPeople.length > 0;

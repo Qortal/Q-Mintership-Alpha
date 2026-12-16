@@ -153,9 +153,10 @@ export interface DecisionCardProps {
    */
   accent?: string;
   /**
-   * Its section's header says its title (By type, when all its cards share
-   * it: decisionGroups.ts → sectionHeading), so the card doesn't show it
-   * again; it stays the card's heading for screen readers.
+   * Its title is said above it: by its section's header (By type, when all
+   * its cards share it: decisionGroups.ts → sectionHeading) or its own page's
+   * header. The card doesn't show it again; it stays the card's heading for
+   * screen readers.
    */
   titleAbove?: boolean;
   /** Its section's header shows its phase chip, so the card doesn't. */

@@ -19,6 +19,8 @@ import DecisionsPage from './DecisionsPage';
 afterEach(() => vi.useRealTimers());
 
 const T = { timeout: 4000 };
+/** How a card keeps a title the page's header already says: for screen readers only. */
+const SCREEN_READERS_ONLY = { position: 'absolute', width: '1px', height: '1px' };
 
 type World = InstalledWorld['world'];
 
@@ -50,6 +52,12 @@ describe('A decision’s own page: still waiting', () => {
     expect(screen.getByRole('button', { name: 'Copy a link to this decision' })).toBeVisible();
     expect(within(card).queryByRole('button', { name: /^Copy link/ })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Decision' })).toBeInTheDocument();
+    // The header names it, so the card doesn't again; it keeps its phase.
+    expect(await screen.findByText('Kick: Kai Target', {}, T)).toBeVisible();
+    expect(within(card).getByRole('heading', { level: 3, name: 'Kick' })).toHaveStyle(
+      SCREEN_READERS_ONLY
+    );
+    expect(within(card).getByText('Collecting approvals')).toBeVisible();
     expect(screen.getByRole('link', { name: 'All decisions' })).toHaveAttribute(
       'href',
       '/decisions'
@@ -199,6 +207,11 @@ describe('A decision’s own page: decided', () => {
     await open('learner', (world) => addDecidedSignatures(world));
     const card = await screen.findByRole('article', { name: 'Add to MINTER, Nora Nominator' }, T);
     expect(within(card).getByText('Approved', { selector: '.MuiChip-label' })).toBeVisible();
+    // The header names it, so the card doesn't again.
+    expect(screen.getByText('Add to MINTER: Nora Nominator')).toBeVisible();
+    expect(within(card).getByRole('heading', { level: 3, name: 'Add to MINTER' })).toHaveStyle(
+      SCREEN_READERS_ONLY
+    );
     expect(
       within(card).getByText('Enough Minter Admins approved, and Core applied it.')
     ).toBeVisible();
@@ -297,6 +310,10 @@ describe('A decision’s own page: links that aren’t a MINTER decision', () =>
     const first = await open('admin', pick);
     expect(await screen.findByText('Unusual approval route.', {}, T)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
+    // Named by the header only; the card's title is for screen readers.
+    expect(screen.getByRole('heading', { level: 3, name: 'Become a Minter Admin' })).toHaveStyle(
+      SCREEN_READERS_ONLY
+    );
     first.unmount();
     await open('learner', pick);
     expect(

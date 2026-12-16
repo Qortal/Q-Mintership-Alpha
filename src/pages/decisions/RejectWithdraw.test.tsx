@@ -179,9 +179,12 @@ describe('Decisions: rejections on the cards', () => {
       '(+1 confirming)'
     );
     expect(within(ban).getByText('confirming…')).toBeInTheDocument();
-    // Enough rejections: Core ends it.
+    // Enough rejections: Core ends it. Its section's header says so, for its one card.
     const lift = card(/^Lift a ban/);
-    expect(within(lift).getByText('Enough rejections')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Lift a ban · 1' })).getByText('Enough rejections')
+    ).toBeInTheDocument();
+    expect(within(lift).queryByText('Enough rejections')).toBeNull();
     expect(
       within(lift).getByText(
         'Enough rejections: Core ends it as rejected in the next block. It can be proposed again.'

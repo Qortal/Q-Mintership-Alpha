@@ -7,7 +7,7 @@
  * becoming a Minter Admin and stepping down share one. Pure, so the order
  * and the names are pinned by tests.
  */
-import type { Decision } from '../../rules/decision';
+import { decisionTitle, type Decision, type DecisionPhase } from '../../rules/decision';
 
 export type DecisionGroup =
   'invite' | 'decline' | 'kick' | 'ban' | 'liftBan' | 'cancelInvite' | 'admins' | 'other';
@@ -51,6 +51,42 @@ export function groupDecisions<D extends Pick<Decision, 'kind' | 'decline'>>(
     ...g,
     decisions: decisions.filter((d) => decisionGroup(d) === g.key),
   })).filter((g) => g.decisions.length > 0);
+}
+
+/** What a section's header says once for all its cards. */
+export interface SectionHeading {
+  /** The section's name: its cards' title when they share one, else its type's. */
+  label: string;
+  /** Its cards share the title it is named with, so they leave theirs out. */
+  sharedTitle: boolean;
+  /** The phase its cards are all in, shown by the name instead of on them; null if they differ. */
+  phase: DecisionPhase | null;
+}
+
+/**
+ * A section's header, saying what its cards share so they don't repeat it
+ * (Simon, 2026-12-15: "the Kick collecting approvals is enough and it can be
+ * in this top panel"): one Kick card's section reads "Kick · Collecting
+ * approvals". Cards with different titles keep theirs, under the type's
+ * name, and cards in different phases keep their own chips. Early and open
+ * read the same (Collecting approvals), so a mix of them shares open's chip.
+ */
+export function sectionHeading(group: {
+  label: string;
+  decisions: ReadonlyArray<
+    Pick<Decision, 'kind' | 'subject' | 'creatorAddress' | 'decline' | 'phase'>
+  >;
+}): SectionHeading {
+  const titles = new Set(group.decisions.map((d) => decisionTitle(d)));
+  const phases = new Set(group.decisions.map((d) => d.phase));
+  if (phases.size === 2 && phases.has('early') && phases.has('open')) phases.delete('early');
+  const title = titles.size === 1 ? titles.values().next().value : undefined;
+  const phase = phases.size === 1 ? phases.values().next().value : undefined;
+  return {
+    label: title ?? group.label,
+    sharedTitle: title !== undefined,
+    phase: phase ?? null,
+  };
 }
 
 /** The DOM id of a group's section, for the jump links. */

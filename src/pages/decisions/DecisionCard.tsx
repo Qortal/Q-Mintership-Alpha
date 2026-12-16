@@ -23,6 +23,7 @@
 import { useId, useState } from 'react';
 import { Box, Button, Checkbox, Skeleton, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import { visuallyHidden } from '@mui/utils';
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import { READY_LABEL } from '../../constants/words';
 import type { ChainNow } from '../../data/chain';
@@ -151,6 +152,14 @@ export interface DecisionCardProps {
    * edge in it, as By type's sections give their cards.
    */
   accent?: string;
+  /**
+   * Its section's header says its title (By type, when all its cards share
+   * it: decisionGroups.ts → sectionHeading), so the card doesn't show it
+   * again; it stays the card's heading for screen readers.
+   */
+  titleAbove?: boolean;
+  /** Its section's header shows its phase chip, so the card doesn't. */
+  phaseAbove?: boolean;
 }
 
 export function DecisionCard(props: DecisionCardProps) {
@@ -179,6 +188,8 @@ export function DecisionCard(props: DecisionCardProps) {
     copyLink = true,
     commentsOpen = false,
     accent,
+    titleAbove = false,
+    phaseAbove = false,
   } = props;
   const [riskOpen, setRiskOpen] = useState(false);
   const riskId = useId();
@@ -297,21 +308,30 @@ export function DecisionCard(props: DecisionCardProps) {
           />
         ) : null}
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-            <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
+          {titleAbove ? (
+            <Typography component="h3" sx={visuallyHidden}>
               {title}
             </Typography>
-            <DecisionPhaseChip phase={d.phase} />
-            {double ? <DoubleChip decision={d} double={double} /> : null}
-            {risk && labelOf ? (
-              <TargetRiskChip
-                risk={risk}
-                open={riskOpen}
-                onToggle={() => setRiskOpen((v) => !v)}
-                controls={riskId}
-              />
-            ) : null}
-          </Box>
+          ) : null}
+          {!titleAbove || !phaseAbove || double || (risk && labelOf) ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+              {titleAbove ? null : (
+                <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
+                  {title}
+                </Typography>
+              )}
+              {phaseAbove ? null : <DecisionPhaseChip phase={d.phase} />}
+              {double ? <DoubleChip decision={d} double={double} /> : null}
+              {risk && labelOf ? (
+                <TargetRiskChip
+                  risk={risk}
+                  open={riskOpen}
+                  onToggle={() => setRiskOpen((v) => !v)}
+                  controls={riskId}
+                />
+              ) : null}
+            </Box>
+          ) : null}
           {d.subject ? (
             <PersonChip
               address={d.subject}

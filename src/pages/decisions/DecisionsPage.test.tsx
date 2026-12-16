@@ -88,6 +88,14 @@ describe('Decisions: by type', () => {
       'Waiting for a Minter Admin · 1',
     ]);
     expect(screen.getByRole('region', { name: /^Add to MINTER · \d+$/ })).toBeVisible();
+    // A section says once what its cards share (Simon, 2026-12-15): "Kick · Collecting
+    // approvals" over its one card, which says neither again; its heading stays, for screen
+    // readers.
+    const kicks = screen.getByRole('region', { name: 'Kick · 1' });
+    const kick = within(kicks).getByRole('article', { name: /^Kick, Kai Target/ });
+    expect(within(kicks).getAllByText('Collecting approvals')).toHaveLength(1);
+    expect(within(kick).queryByText('Collecting approvals')).toBeNull();
+    expect(within(kick).getByRole('heading', { level: 3, name: 'Kick' })).toBeInTheDocument();
     // The overview: a chip per type; a press puts focus on that section's first card.
     const nav = screen.getByRole('navigation', { name: 'Decisions by type' });
     await u.click(
@@ -102,6 +110,18 @@ describe('Decisions: by type', () => {
     expect(screen.getAllByRole('article', { name: /^Add to MINTER, / })[0]).toHaveStyle({
       borderLeftWidth: '3px',
     });
+    // Its title says Collecting approvals, so its cards don't; other phases keep their chips.
+    const queue = screen.getByRole('region', { name: /^Collecting approvals · \d+$/ });
+    for (const c of within(queue).getAllByRole('article')) {
+      expect(within(c).queryByText('Collecting approvals')).toBeNull();
+    }
+    expect(within(card(/Mia Met/)).getByText('Enough approvals')).toBeInTheDocument();
+    expect(within(card(/Remove a Minter Admin/)).getByText('Waiting for a block')).toBeVisible();
+    // Waiting for a Minter Admin is said once, by its section, not again on each nomination.
+    const waiting = screen.getByRole('region', { name: 'Waiting for a Minter Admin · 1' });
+    const nominations = within(waiting).getAllByRole('article');
+    expect(nominations).toHaveLength(1);
+    expect(within(nominations[0]).queryByText('Waiting for a Minter Admin')).toBeNull();
   });
 });
 
@@ -126,6 +146,8 @@ describe('Decisions: phases and actions', () => {
       within(late).getByText(/last block an approval could count in has passed/)
     ).toBeVisible();
     expect(within(late).queryByRole('button', { name: /^Approve/ })).toBeNull();
+    // Its section's title says Too late to approve; the card doesn't say it again.
+    expect(within(late).queryByText('Too late to approve')).toBeNull();
     // Still unconfirmed: no clock, no Sign.
     const unconfirmed = card(/Remove a Minter Admin/);
     expect(within(unconfirmed).getByText(/On its way into a block/)).toBeInTheDocument();

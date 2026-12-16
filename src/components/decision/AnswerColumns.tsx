@@ -317,9 +317,13 @@ function personNote(p: AnswerPerson): ReactNode {
   if (!parts.length && !p.note) return undefined;
   return (
     <>
-      {/* A side note under the name, smaller than the name (Simon, 2026-10-17). */}
+      {/* A side note under the name, smaller than the name (Simon, 2026-10-17). It
+          wraps as the name does: "reconsidering" is wider than a phone's column. */}
       {parts.length ? (
-        <Box component="span" sx={{ display: 'block', fontSize: 12, lineHeight: 1.4 }}>
+        <Box
+          component="span"
+          sx={{ display: 'block', fontSize: 12, lineHeight: 1.4, overflowWrap: 'anywhere' }}
+        >
           {parts.join(' · ')}
         </Box>
       ) : null}

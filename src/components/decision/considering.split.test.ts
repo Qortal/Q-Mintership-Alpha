@@ -1,11 +1,11 @@
 /**
- * Home's first paint: the nomination cards show "n Minter Admins are
- * considering" from Considering.tsx, so it must not bring the write code
+ * Home's first paint: the cards' Considering comes from considering.ts, so
+ * it must not bring the write code
  * (the flows, the guards, HubStepDialog) along. The dialog that publishes is
  * ConsideringDialog.tsx, loaded with the Decisions pages only.
  */
 import { describe, expect, it } from 'vitest';
-import considering from './Considering.tsx?raw';
+import considering from './considering.ts?raw';
 import dialog from './ConsideringDialog.tsx?raw';
 
 const imports = (source: string) =>

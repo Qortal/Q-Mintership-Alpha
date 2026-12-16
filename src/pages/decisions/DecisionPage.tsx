@@ -64,7 +64,7 @@ import type { LabelOf } from './targetShiftUi';
 import type { ShiftScenario } from '../../rules/targetShift';
 import { decisionCardId } from './decisionUi';
 import { impactIn, riskIn, useShift } from './useShift';
-import type { ConsideringRequest } from '../../components/decision/Considering';
+import type { ConsideringRequest } from '../../components/decision/considering';
 import { ConsideringDialog } from '../../components/decision/ConsideringDialog';
 import { peekQuery } from '../../data/query';
 import { signerOf } from '../../state/session';

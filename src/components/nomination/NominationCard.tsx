@@ -5,11 +5,13 @@
  * rejections, approved, or how it ended). While it is open, the Minter
  * Admins' answers sit side by side as on Decisions (who approved, rejected
  * or is considering it), for everyone: Decisions itself is only for the
- * admins. Screens add their own buttons through `actions`, and its public
- * comments with `comments`. The community's Yes and No sit beside Copy
- * link, and anyone who isn't a Minter Admin (or the nominee) can vote,
- * where the admins' own buttons are on a decision. Minter Admins also see
- * the nominator's note for the Minter Admins under the reason (AdminNote).
+ * admins. There, a Minter Admin's own answers are the columns' headings
+ * (`columnActions`: First approval and Considering on one still waiting),
+ * and the columns show even before anyone has answered. Screens add their
+ * own buttons through `actions`, and its public comments with `comments`.
+ * The community's Yes and No sit beside Copy link, and anyone who isn't a
+ * Minter Admin (or the nominee) can vote there. Minter Admins also see the
+ * nominator's note for the Minter Admins under the reason (AdminNote).
  */
 import { useState, type ReactNode } from 'react';
 import { Box, Typography } from '@mui/material';
@@ -26,7 +28,12 @@ import { useConsideringFor } from '../../hooks/useConsidering';
 import { useCommunityVoter, useCommunityVotes } from '../../hooks/useCommunityVotes';
 import { takesVotes } from '../../rules/communityVotes';
 import { useInView } from '../../hooks/useInView';
-import { AnswerColumns, type AnswerPerson } from '../decision/AnswerColumns';
+import {
+  AnswerColumns,
+  type AnswerColumnKey,
+  type AnswerPerson,
+  type ColumnAction,
+} from '../decision/AnswerColumns';
 import { tallyPeople } from '../decision/answerPeople';
 import { nominationPath } from '../../routes/paths';
 import { Countdown } from '../common/Countdown';
@@ -46,6 +53,8 @@ export interface NominationCardProps {
   nomination: Nomination;
   now: ChainNow;
   actions?: ReactNode;
+  /** A Minter Admin's answers, as the columns' headings (Decisions' waiting nominations). */
+  columnActions?: Partial<Record<AnswerColumnKey, ColumnAction | null>>;
   /** Shorter: the reason is clamped and supporters' notes are hidden. */
   compact?: boolean;
   /** Supporters' notes are hidden, but the reason shows as on a decision card (lists). */
@@ -75,6 +84,7 @@ export function NominationCard({
   nomination: n,
   now,
   actions,
+  columnActions,
   compact,
   hideNotes,
   hideNominee,
@@ -121,16 +131,17 @@ export function NominationCard({
   );
   const voted = votes.tally.yes.length + votes.tally.no.length > 0;
   // The Minter Admins' answers so far: while it collects approvals, or while it waits for
-  // the first one with someone considering it.
+  // the first one with someone considering it; always where the headings are the viewer's buttons.
   const answers = tallyPeople(n.state === 'signing' ? tally : null);
   const consideringPeople: AnswerPerson[] = considering.people.map((p) => ({
     address: p.address,
     name: p.name,
     note: p.note,
   }));
+  const answering = Boolean(columnActions && Object.values(columnActions).some((action) => action));
   const showAnswers =
     (n.state === 'signing' || n.state === 'waiting') &&
-    answers.approved.length + answers.rejected.length + consideringPeople.length > 0;
+    (answering || answers.approved.length + answers.rejected.length + consideringPeople.length > 0);
   return (
     <Card
       ref={setNode}
@@ -239,6 +250,7 @@ export function NominationCard({
           headingLevel="h3"
           phoneLimit={3}
           label={`the Minter Admins’ answers on ${nominee.label}`}
+          actions={columnActions}
         />
       ) : null}
 

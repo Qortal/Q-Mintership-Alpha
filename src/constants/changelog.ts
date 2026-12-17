@@ -39,8 +39,8 @@ export const CHANGELOG: Release[] = [
         title: 'For Minter Admins',
         notes: [
           'Answer in the columns’ headings: on a decision, Approve, Reject and Considering head the columns they put you in (Reject also withdraws your own approval), and say Approving…, Rejecting… or Publishing… while Hub is open. A waiting nomination’s are First approval and Considering. On a Minter Admin poll, each answer’s heading is its vote button.',
-          'No longer considering is a small button of its own beside Considering, and Reconsidering shows a circular arrow.',
-          'Reconsidering after an approval: while you can still withdraw an approval, mark it as Reconsidering without rejecting first. Your approval still counts until you reject.',
+          'No longer considering is a small button of its own beside Considering.',
+          'Considering is for before you answer: once you approve or reject, its heading is a plain one, and Approve or Reject, whichever is left, changes your answer. Marked as reconsidering before? No longer reconsidering, beside your answer, takes it back.',
         ],
       },
     ],

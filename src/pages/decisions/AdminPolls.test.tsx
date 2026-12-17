@@ -535,8 +535,10 @@ describe('comments on a poll', () => {
     ).toBeVisible();
     const replies = within(thread).getByRole('list', { name: 'Replies to Admin C' });
     expect(within(replies).getByText(/Level isn't everything/)).toBeVisible();
-    // A qortal:// link in a comment is a button, as in public comments.
-    expect(within(thread).getByRole('button', { name: /Q-Mintership/ })).toBeVisible();
+    // A qortal:// link opens in a new tab from where it is written, as in public comments.
+    expect(
+      within(thread).getByRole('link', { name: /Q-Mintership.*\(opens in a new tab\)$/ })
+    ).toBeVisible();
 
     await u.type(within(thread).getByRole('textbox', { name: 'Write a comment' }), 'Count me in.');
     expect(

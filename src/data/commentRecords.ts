@@ -25,7 +25,7 @@
  * reading (data/comments.ts).
  */
 import { isAddress } from './accounts';
-import { isQortalLink, RECORD_SERVICE } from './records';
+import { RECORD_SERVICE } from './records';
 
 export { RECORD_SERVICE as COMMENT_SERVICE };
 
@@ -34,8 +34,6 @@ export const HIDE_PREFIX = 'qmp-hide-';
 
 /** A comment's text, in characters. */
 export const COMMENT_MAX = 1000;
-/** At most this many `qortal://` links become buttons under a comment. */
-export const COMMENT_LINKS_MAX = 5;
 /** Characters of a decision's transaction signature in its key. */
 export const DECISION_KEY_LENGTH = 40;
 /** Qortal names are at most 40 characters. */
@@ -293,17 +291,4 @@ export function buildHide(input: {
     commentIdentifier: input.commentIdentifier,
     hidden: input.hidden,
   };
-}
-
-const TEXT_LINK = /qortal:\/\/[^\s<>"']+/gi;
-
-/** The `qortal://` links in a comment, in order, each once (at most 5), trailing punctuation left out. */
-export function commentLinks(text: string): string[] {
-  const links: string[] = [];
-  for (const m of text.matchAll(TEXT_LINK)) {
-    const link = m[0].replace(/[.,;:!?)\]}]+$/, '');
-    if (isQortalLink(link) && !links.includes(link)) links.push(link);
-    if (links.length >= COMMENT_LINKS_MAX) break;
-  }
-  return links;
 }

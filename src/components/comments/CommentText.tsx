@@ -1,7 +1,8 @@
 /**
  * A comment's text: plain text only (never HTML or markdown; React escapes
- * it), line breaks kept, and its `qortal://` links as buttons that open in
- * a new Hub tab. A long one shows its first six lines with "Read more", but
+ * it), line breaks kept, and its links live where they are written
+ * (LinkedText): a `qortal://` link opens in a new Hub tab, a web link is
+ * copied. A long one shows its first six lines with "Read more", but
  * only when that hides at least three lines at the width it has now:
  * measured, so the button never opens a text that is already all shown.
  * "Show less" brings the comment's start back on screen when it was
@@ -12,10 +13,9 @@
 import { useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Box, Button, Typography } from '@mui/material';
-import { commentLinks } from '../../data/commentRecords';
 import { useLineCount } from '../../hooks/useLineCount';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { QortalLinks } from '../common/QortalLinks';
+import { LinkedText } from '../common/LinkedText';
 
 /** Lines a long comment shows before "Read more". */
 const FOLDED_LINES = 6;
@@ -28,7 +28,6 @@ export function CommentText({ text }: { text: string }) {
   const id = useId();
   const reduced = useReducedMotion();
   const long = useLineCount(node, text) >= FOLDED_LINES + MIN_HIDDEN_LINES;
-  const links = commentLinks(text);
 
   const toggle = () => {
     if (!open) {
@@ -60,7 +59,7 @@ export function CommentText({ text }: { text: string }) {
             : {}),
         }}
       >
-        {text}
+        <LinkedText text={text} />
       </Typography>
       {long ? (
         <Button
@@ -73,7 +72,6 @@ export function CommentText({ text }: { text: string }) {
           {open ? 'Show less' : 'Read more'}
         </Button>
       ) : null}
-      <QortalLinks links={links} />
     </Box>
   );
 }

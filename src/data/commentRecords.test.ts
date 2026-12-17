@@ -6,7 +6,6 @@ import {
   buildDeletedComment,
   buildHide,
   commentKeyKind,
-  commentLinks,
   commentRef,
   commentSearchPrefix,
   commentTextProblems,
@@ -139,18 +138,6 @@ describe('comment text', () => {
       'Keep it under 1,000 characters.',
     ]);
     expect(commentTextProblems(`  ${'x'.repeat(COMMENT_MAX)}\n\n`)).toEqual([]);
-  });
-
-  it('finds qortal:// links once each, at most 5, without trailing punctuation', () => {
-    expect(
-      commentLinks(
-        'See qortal://APP/Q-Tube/channel/Ada, and qortal://APP/Q-Tube/channel/Ada. Also (qortal://WEBSITE/Ada). https://example.com'
-      )
-    ).toEqual(['qortal://APP/Q-Tube/channel/Ada', 'qortal://WEBSITE/Ada']);
-    const many = Array.from({ length: 7 }, (_, i) => `qortal://APP/A${i}`).join(' ');
-    expect(commentLinks(many)).toHaveLength(5);
-    expect(commentLinks(`qortal://APP/${'x'.repeat(400)}`)).toEqual([]);
-    expect(commentLinks('no links here')).toEqual([]);
   });
 });
 

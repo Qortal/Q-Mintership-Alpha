@@ -22,7 +22,7 @@ export const CHANGELOG: Release[] = [
     date: '2026-12-16',
     title: 'Q-Mintership 4.0.1: answer in the columns',
     summary:
-      'Minter Admins answer right in a decision’s columns, kicks are called kicks, as on chain, and a nomination’s whole reason shows in Decisions’ lists.',
+      'Minter Admins answer right in a decision’s columns, kicks are called kicks, as on chain, a nomination’s whole reason shows in Decisions’ lists, and comments can carry images.',
     sections: [
       {
         title: 'For everyone',
@@ -33,6 +33,8 @@ export const CHANGELOG: Release[] = [
           'A nomination’s whole reason shows on the Nominations tab and under Waiting for a Minter Admin, as on a decision card: whole on wider screens, four lines and Show the whole reason on a phone. Supporters’ notes stay on the nomination’s own page.',
           'A Minter Admin who is looking again at their answer shows once, under the answer that still counts, marked reconsidering.',
           'A long comment’s Read more shows only when there is more to read, and Show less takes you back to the start of the comment.',
+          'Links in a comment work where they are written: a qortal:// link opens in a new Hub tab, and a web link is copied for you to paste in your browser (Q-Apps can’t open web pages).',
+          'Comments can carry up to four images: Add image beside Post, paste a screenshot, or drop pictures on the comment box. Press one to see it full screen, then zoom with a double-click or double-tap, the mouse wheel or a pinch, drag to look around, and move between a comment’s images. Images are made smaller on your device before they are published, without their location or camera details.',
         ],
       },
       {
@@ -41,6 +43,7 @@ export const CHANGELOG: Release[] = [
           'Answer in the columns’ headings: on a decision, Approve, Reject and Considering head the columns they put you in (Reject also withdraws your own approval), and say Approving…, Rejecting… or Publishing… while Hub is open. A waiting nomination’s are First approval and Considering. On a Minter Admin poll, each answer’s heading is its vote button.',
           'No longer considering is a small button of its own beside Considering.',
           'Considering is for before you answer: once you approve or reject, its heading is a plain one, and Approve or Reject, whichever is left, changes your answer. Marked as reconsidering before? No longer reconsidering, beside your answer, takes it back.',
+          'Comments for the Minter Admins only can carry images too, encrypted to the Minter Admins as the comment is.',
         ],
       },
     ],

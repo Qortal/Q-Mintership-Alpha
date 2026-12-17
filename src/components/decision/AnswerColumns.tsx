@@ -83,8 +83,6 @@ export interface ColumnAction {
    * and pressing takes them out of it; false while they aren't.
    */
   on?: boolean;
-  /** Its own icon instead of the column's, in a tone: Reconsidering's circular arrow. */
-  icon?: { node: ReactNode; tone: 'warning' | 'success' };
   /** A small button of its own beside it: No longer considering. */
   stop?: { label: string; tip: string; onClick?: () => void; disabled?: boolean };
   /** A smaller line under the text: "publishing…". */
@@ -420,10 +418,7 @@ function ColumnButton({
           borderColor: alpha(c, action.on ? 0.9 : 0.5),
           bgcolor: alpha(c, action.on ? 0.22 : 0.08),
           '&:hover': { borderColor: c, bgcolor: alpha(c, action.on ? 0.3 : 0.16) },
-          '& svg': {
-            fontSize: 18,
-            color: action.icon ? readableTone(theme, action.icon.tone) : c,
-          },
+          '& svg': { fontSize: 18, color: c },
           // On phones the colour says which column it is: the words get the room.
           '& .qmp-column-icon': { display: { xs: 'none', sm: 'flex' } },
         };
@@ -435,7 +430,7 @@ function ColumnButton({
         sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, minWidth: 0 }}
       >
         <Box component="span" className="qmp-column-icon" sx={{ flexShrink: 0, mt: '1px' }}>
-          {action.icon?.node ?? icon}
+          {icon}
         </Box>
         <Box
           component="span"

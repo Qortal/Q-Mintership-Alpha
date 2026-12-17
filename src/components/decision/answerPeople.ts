@@ -51,7 +51,8 @@ export function tallyPeople(
 
 /**
  * The answer columns with Considering beside them, each admin once. One who
- * answered and then marked it again (Reconsidering) stays under their answer,
+ * answered and then marked it again (a Considering record after the answer,
+ * from earlier versions' Reconsidering or another app) stays under their answer,
  * which still counts, marked "reconsidering" with their note; Considering keeps
  * the admins who haven't answered (Simon, 2026-12-15: an admin who rejected and
  * then reconsidered showed under both Rejected and Considering).

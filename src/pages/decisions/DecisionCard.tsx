@@ -6,9 +6,11 @@
  * in three columns (AnswerColumns) with the tie rule once anyone rejects. A
  * Minter Admin answers in the columns' headings, which are their buttons:
  * Approve and Reject, Reject once they approved, Approve once they rejected,
- * and their own Considering (filled while they are; pressing it again says
- * they no longer are). Under the columns, "You approved ✓" or "You
- * rejected", each "(confirming…)" until it is in a block. An admin change
+ * and, until they answer, their own Considering (filled while they are, with
+ * No longer considering beside it). Under the columns, "You approved ✓" or
+ * "You rejected", each "(confirming…)" until it is in a block, with No longer
+ * reconsidering beside it for an admin whose Considering came after their
+ * answer (an earlier version, or another app, published it). An admin change
  * says what it does to the target; a decision a waiting admin change would
  * tip over carries a "Target may drop to …" chip. An invite, a removal, a
  * ban and a new Minter Admin show the community's Yes and No beside Copy
@@ -25,6 +27,7 @@ import { useId, useState } from 'react';
 import { Box, Button, Checkbox, Skeleton, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
+import DoDisturbAltOutlinedIcon from '@mui/icons-material/DoDisturbAltOutlined';
 import { READY_LABEL } from '../../constants/words';
 import type { ChainNow } from '../../data/chain';
 import { effectiveBlocksMinted } from '../../data/accounts';
@@ -56,6 +59,8 @@ import { decisionPath } from '../../routes/paths';
 import { ProgressRing } from '../../components/common/ProgressRing';
 import { Card, DecisionPhaseChip } from '../../components/common/Section';
 import { primarySoft } from '../../hub-theme';
+import { readableTone } from '../../utils/readable';
+import type { MyConsideringState } from '../../rules/considering';
 import { formatBlock, formatCount, formatDate, formatRelative } from '../../utils/format';
 import { usePendingAnswers } from '../../writes/optimistic';
 import type { DecisionRisk, ShiftScenario } from '../../rules/targetShift';
@@ -190,16 +195,6 @@ export function DecisionCard(props: DecisionCardProps) {
   const rejectable = canAct && canReject(d, view);
   const withdrawable = canAct && canWithdraw(d, view, now);
   const double = d.double ?? null;
-  // Their answer is in a block and they could still replace it: they may say they are
-  // reconsidering it, a rejection they can still turn into an approval or an approval they
-  // can still withdraw (Simon, 2026-12-16: from an approval too, without rejecting first).
-  // The answer keeps counting meanwhile: Core has no undecided.
-  const reconsidering: Reconsidered | null =
-    signable && view.shown === 'rejected' && view.settled
-      ? 'rejected'
-      : withdrawable
-        ? 'approved'
-        : null;
   const tally = d.tally;
   const confirming = tally ? tally.inFlight.filter((x) => x.approval) : [];
   const title = decisionTitle(d);
@@ -256,6 +251,19 @@ export function DecisionCard(props: DecisionCardProps) {
     considering.people
   );
   const answered = approvedPeople.length + rejectedPeople.length + consideringPeople.length > 0;
+  // Considering is for before an answer: once the admin approves or rejects, its heading is a
+  // plain one, as everyone else's (Simon, 2026-12-17: Reconsidering after an answer was
+  // confusing). A record of theirs from after the answer (published by an earlier version or
+  // another app) still shows under that answer, "reconsidering", which still counts: they can
+  // say they no longer are, beside their own answer under the columns.
+  const reconsidered: Reconsidered | null =
+    canAct && collecting && myAddress
+      ? approvedPeople.some((p) => p.address === myAddress && p.reconsidering)
+        ? 'approved'
+        : rejectedPeople.some((p) => p.address === myAddress && p.reconsidering)
+          ? 'rejected'
+          : null
+      : null;
   const badges = answerBadges(approvedPeople, rejectedPeople, considering.people);
   const consider = (mode: ConsideringRequest['mode']) =>
     considering.publishTarget &&
@@ -266,7 +274,7 @@ export function DecisionCard(props: DecisionCardProps) {
       name: d.subject ? subject.label : null,
       // Only an invite has a nominee who reads it too.
       nominee: d.kind === 'invite',
-      again: reconsidering,
+      again: mode === 'clear' ? reconsidered : null,
     });
   // The admin's answers, as the columns' headings (instead of buttons under them).
   const approveAction: ColumnAction | null = !canAct
@@ -289,12 +297,11 @@ export function DecisionCard(props: DecisionCardProps) {
           }
         : null;
   const consideringAction =
-    canAct && collecting
+    canAct && collecting && view.shown === 'none'
       ? consideringColumnAction(considering.mine, {
           label: fullTitle,
           // Never on a double.
-          canStart: (rejectable || reconsidering !== null) && !double,
-          again: reconsidering,
+          canStart: rejectable && !double,
           onSet: () => consider('set'),
           onClear: () => consider('clear'),
         })
@@ -308,7 +315,7 @@ export function DecisionCard(props: DecisionCardProps) {
       }
     : null;
   const answerRow = Boolean(
-    notes && (view.label || notes.replaces || notes.leftOut || notes.failed)
+    notes && (view.label || reconsidered || notes.replaces || notes.leftOut || notes.failed)
   );
 
   return (
@@ -480,6 +487,13 @@ export function DecisionCard(props: DecisionCardProps) {
       {notes && answerRow ? (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
           <AnswerChip view={view} />
+          {reconsidered && considering.mine ? (
+            <NoLongerReconsidering
+              mine={considering.mine}
+              label={fullTitle}
+              onClick={() => consider('clear')}
+            />
+          ) : null}
           {notes.replaces ? (
             <Typography variant="body2" color="text.secondary" sx={{ flexBasis: '100%' }}>
               You rejected this. Approving replaces your rejection: only your latest answer counts.
@@ -542,6 +556,47 @@ export function DecisionCard(props: DecisionCardProps) {
         answers={withCommunityBadges(badges, votes.tally)}
       />
     </Card>
+  );
+}
+
+/**
+ * Beside the admin's own answer when their Considering came after it: takes it
+ * back (a cleared record). Publishing… while Hub's dialog is up, then
+ * "(publishing…)" until QDN has it.
+ */
+function NoLongerReconsidering({
+  mine,
+  label,
+  onClick,
+}: {
+  mine: MyConsideringState;
+  /** Names the card for screen readers. */
+  label: string;
+  onClick: () => void;
+}) {
+  const text = mine.sending ? 'Publishing…' : 'No longer reconsidering';
+  const note = !mine.sending && mine.busy ? 'publishing…' : null;
+  return (
+    <Button
+      variant="outlined"
+      color="inherit"
+      onClick={onClick}
+      disabled={mine.busy}
+      startIcon={<DoDisturbAltOutlinedIcon aria-hidden />}
+      aria-label={`${text}: ${label}${note ? ` (${note})` : ''}`}
+      sx={(theme) => ({
+        minHeight: 44,
+        borderColor: alpha(theme.palette.error.main, 0.5),
+        '& .MuiButton-startIcon svg': { color: readableTone(theme, 'error') },
+      })}
+    >
+      {text}
+      {note ? (
+        <Box component="span" sx={{ ml: 0.5, fontWeight: 400 }}>
+          ({note})
+        </Box>
+      ) : null}
+    </Button>
   );
 }
 

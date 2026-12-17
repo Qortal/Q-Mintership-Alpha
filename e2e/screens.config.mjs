@@ -50,6 +50,17 @@ addReady(world);
 // rejected invite in History) and Minter Admins considering (with notes) on the cards.
 addRejections(world);
 addConsidering(world);
+// Avery Admin approved Uma Urgent's invite, then marked it as considering (earlier versions
+// offered Reconsidering): their card shows No longer reconsidering beside their approval.
+{
+  const urgent = world.pending.find((t) => t.invitee === ADDR.urgent);
+  world.records.push({
+    name: PEOPLE.admin.name,
+    identifier: `qmp-considering-${urgent.signature.slice(0, 40)}`,
+    created: NOW - 3_600_000,
+    body: { v: 1, pendingSignature: urgent.signature, note: 'Looking at their node again.' },
+  });
+}
 // The community's Yes and No (people who aren't Minter Admins) on Wren's and bob's nominations.
 addCommunityVotes(world);
 // And on Kai's removal, Ben's ban and Pia's request to become a Minter Admin.
@@ -705,12 +716,12 @@ export default {
       overlay: true,
       after: open('Considering: Add to MINTER, bob+builder', 'Mark as considering'),
     },
-    // Reconsidering an approval, which still counts: no rejection first.
+    // Taking back a Considering from after an approval: the approval still counts.
     {
       key: 'decisions-reconsidering',
       path: '/decisions?as=admin',
       overlay: true,
-      after: open('Reconsidering: Add to MINTER, Uma Urgent', 'Mark as reconsidering'),
+      after: open('No longer reconsidering: Add to MINTER, Uma Urgent', 'No longer reconsidering'),
     },
     // Propose cancelling all (Cancel an approved invite): two Hub steps for each older one.
     {

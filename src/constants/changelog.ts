@@ -32,6 +32,7 @@ export const CHANGELOG: Release[] = [
           'A decision’s own page shows its card under its title, in its kind’s colour and icon, as on Decisions: Kick in red, Ban in rose, Add to MINTER in green, so a shared link shows at a glance what it is.',
           'A nomination’s whole reason shows on the Nominations tab and under Waiting for a Minter Admin, as on a decision card: whole on wider screens, four lines and Show the whole reason on a phone. Supporters’ notes stay on the nomination’s own page.',
           'A Minter Admin who is looking again at their answer shows once, under the answer that still counts, marked reconsidering.',
+          'A long comment’s Read more shows only when there is more to read, and Show less takes you back to the start of the comment.',
         ],
       },
       {

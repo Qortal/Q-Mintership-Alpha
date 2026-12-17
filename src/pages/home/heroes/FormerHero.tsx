@@ -1,11 +1,11 @@
 /**
- * Former members (and accounts removed before they ever joined): when it
+ * Former members (and accounts kicked before they ever joined): when it
  * happened, who proposed it and why, that the level stays, and what it
  * takes to come back. After a kick or leaving: a new nomination, which
  * nominators choose to make (nobody asks for one: Simon, 2026-10-18), with
  * the Q-Minter Guide to read. During a ban: the Minter Admins lifting it
  * first. A ban that ended or was lifted says so, with its date, not
- * "removed from MINTER". A join request still open says what happens to it.
+ * "kicked from MINTER". A join request still open says what happens to it.
  */
 import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -105,7 +105,7 @@ export function FormerHero({ status, needed }: { status: MyStatus; needed: numbe
       >
         <HeroText>
           {status.wasMember
-            ? 'You were removed and banned'
+            ? 'The Minter Admins banned you'
             : 'The Minter Admins banned this account'}
           {at ? (
             <>
@@ -170,9 +170,9 @@ export function FormerHero({ status, needed }: { status: MyStatus; needed: numbe
       : 'Your ban from MINTER has ended'
     : status.wasMember
       ? name
-        ? `${name}, you were removed from MINTER`
-        : 'You were removed from MINTER'
-      : "You were removed from MINTER's join list";
+        ? `${name}, you were kicked from MINTER`
+        : 'You were kicked from MINTER'
+      : "You were kicked from MINTER's join list";
   return (
     <Hero
       eyebrow={status.wasMember ? 'Former member' : 'Not in MINTER'}
@@ -185,8 +185,8 @@ export function FormerHero({ status, needed }: { status: MyStatus; needed: numbe
           {end
             ? 'The Minter Admins banned this account'
             : status.wasMember
-              ? 'The Minter Admins removed you'
-              : 'The Minter Admins approved a removal for this account'}{' '}
+              ? 'The Minter Admins kicked you'
+              : 'The Minter Admins approved a kick for this account'}{' '}
           <When at={removal.at} />
           {removal.by ? (
             <>

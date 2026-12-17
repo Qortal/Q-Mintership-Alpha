@@ -29,7 +29,7 @@
  * nomination is; the stale invites are Cancel an approved invite's list
  * now). Doing nothing lets a decision expire. Everyone else follows
  * along, comments, and votes Yes or No (advisory, a QDN record) on
- * nominations, removals, bans and new Minter Admins, as on Nominations.
+ * nominations, kicks, bans and new Minter Admins, as on Nominations.
  *
  * The target moves with the admin count (rules/targetShift.ts): an admin
  * change says what it would do to every waiting decision, a decision it
@@ -68,15 +68,16 @@ import { useBottomNavShown } from '../../components/layout/useBottomNav';
 import { BOTTOM_BAR_VAR, usePublishOverlay } from '../../hooks/useOverlayPadding';
 import { DoneChip } from '../../components/decision/DecisionParts';
 import {
-  ConsideringControls,
+  consideringColumnAction,
   type ConsideringRequest,
-} from '../../components/decision/Considering';
+} from '../../components/decision/considering';
+import type { ColumnAction } from '../../components/decision/AnswerColumns';
 import { ConsideringDialog } from '../../components/decision/ConsideringDialog';
 import { useConsideringFor } from '../../hooks/useConsidering';
 import { useChangedSinceMount } from '../../hooks/useChangedSinceMount';
 import { NominationCard } from '../../components/nomination/NominationCard';
 import { RefreshButton } from '../../components/common/RefreshButton';
-import { Card, Section } from '../../components/common/Section';
+import { Card, DecisionPhaseChip, Section } from '../../components/common/Section';
 import {
   CardSkeleton,
   EmptyState,
@@ -110,7 +111,9 @@ import {
   decisionGroup,
   decisionGroupId,
   groupDecisions,
+  sectionHeading,
   type DecisionGroup,
+  type SectionHeading,
 } from './decisionGroups';
 import { SECTION_ICON, sectionAccent, type SectionAccent } from './sectionAccents';
 import { displayName, formatCount, plural } from '../../utils/format';
@@ -385,15 +388,24 @@ function DecisionsQueue() {
       </Button>
     </Box>
   ) : null;
-  // By type: the shown decisions (Hide already voted on applies), each type in queue order.
-  const groups = groupDecisions(shown);
+  // By type: the shown decisions (Hide already voted on applies), each type in queue order,
+  // its section saying once what its cards share (their title, their phase).
+  const groups = groupDecisions(shown).map((g) => {
+    const heading = sectionHeading(g);
+    return { ...g, label: heading.label, heading };
+  });
   // In one queue (Most urgent first) each card keeps its kind's colour; By type's sections give it.
+  // A card's phase chip is left out where its section already says it (Simon, 2026-12-15: "no
+  // need to repeat it twice"): By type's header when its cards share it; in one queue, the
+  // section's title, Collecting approvals (the chip of open and early decisions).
   const collectingCard =
-    (now: ChainNow, coloured = false) =>
+    (now: ChainNow, coloured = false, heading?: SectionHeading) =>
     (d: Decision) => (
       <DecisionCard
         key={d.signature}
         accent={coloured ? accentOf(decisionGroup(d)) : undefined}
+        titleAbove={heading?.sharedTitle}
+        phaseAbove={heading ? heading.phase !== null : d.phase === 'open' || d.phase === 'early'}
         decision={d}
         now={now}
         myPublicKey={myKey}
@@ -647,7 +659,7 @@ function DecisionsQueue() {
                 <Alert severity="info" role="note">
                   Only Minter Admins approve or reject decisions. Here you can follow each one: who
                   proposed it, who has approved or rejected it, and how long is left. Each needs{' '}
-                  {needed} Minter Admin approvals. On a nomination, a removal, a ban or a new Minter
+                  {needed} Minter Admin approvals. On a nomination, a kick, a ban or a new Minter
                   Admin you can vote Yes or No and comment, so the Minter Admins see how the
                   community feels.
                 </Alert>
@@ -728,10 +740,15 @@ function DecisionsQueue() {
                           count={g.decisions.length}
                           accent={accentOf(g.key)}
                           icon={<Icon />}
+                          badge={
+                            g.heading.phase ? (
+                              <DecisionPhaseChip phase={g.heading.phase} />
+                            ) : undefined
+                          }
                           id={`${decisionGroupId(g.key)}-section`}
                           flow={CARD_COLUMN}
                         >
-                          {g.decisions.map(collectingCard(data.now))}
+                          {g.decisions.map(collectingCard(data.now, false, g.heading))}
                         </Section>
                       </Box>
                     );
@@ -791,27 +808,14 @@ function DecisionsQueue() {
                     </Typography>
                   ) : null}
                   {waiting.map((n) => (
-                    <NominationCard
+                    <WaitingNominationCard
                       key={n.nominee}
                       nomination={n}
                       now={data.now}
-                      compact
-                      comments
-                      actions={
-                        isAdmin ? (
-                          <>
-                            <WaitingConsidering
-                              nomination={n}
-                              myAddress={signer?.address ?? null}
-                              onConsider={setConsiderRequest}
-                            />
-                            <FirstSignatureAction
-                              nomination={n}
-                              onStart={() => setFirstTarget(n)}
-                            />
-                          </>
-                        ) : null
-                      }
+                      admin={isAdmin}
+                      myAddress={signer?.address ?? null}
+                      onConsider={setConsiderRequest}
+                      onFirst={() => setFirstTarget(n)}
                     />
                   ))}
                 </Section>
@@ -844,6 +848,8 @@ function DecisionsQueue() {
                     <DecisionCard
                       key={d.signature}
                       accent={accentOf(decisionGroup(d))}
+                      // The section's title says it; an expired one keeps its chip.
+                      phaseAbove={d.phase === 'tooLate'}
                       decision={d}
                       now={data.now}
                       myPublicKey={myKey}
@@ -1097,60 +1103,75 @@ function SelectionBar({
   );
 }
 
-/** An admin's Considering on a nomination still waiting for its first signature. */
-function WaitingConsidering({
+/**
+ * A nomination still waiting for its first approval. A Minter Admin answers
+ * in its columns' headings, as on a decision: First approval is Approved's
+ * (it puts the invite on chain with their approval), and their own
+ * Considering is Considering's. Once the first approval is on its way,
+ * "On chain ✓ (confirming…)" takes its place under the columns.
+ */
+function WaitingNominationCard({
   nomination: n,
+  now,
+  admin,
   myAddress,
   onConsider,
+  onFirst,
 }: {
   nomination: Nomination;
+  now: ChainNow;
+  admin: boolean;
   myAddress: string | null;
   onConsider: (request: ConsideringRequest) => void;
+  onFirst: () => void;
 }) {
   const { mine, publishTarget } = useConsideringFor(
     { nomineeAddress: n.nominee, since: n.publishedAt },
     null,
-    { myAddress }
+    { enabled: admin, myAddress }
   );
-  if (!mine || !publishTarget) return null;
-  const name = displayName(n.nomineeName, n.nominee);
-  const label = `Nomination of ${name}`;
-  return (
-    <ConsideringControls
-      mine={mine}
-      label={label}
-      canStart
-      onSet={() => onConsider({ target: publishTarget, mode: 'set', label, name, nominee: true })}
-      onClear={() =>
-        onConsider({ target: publishTarget, mode: 'clear', label, name, nominee: true })
-      }
-    />
-  );
-}
-
-function FirstSignatureAction({
-  nomination: n,
-  onStart,
-}: {
-  nomination: Nomination;
-  onStart: () => void;
-}) {
   const writes = useAtomValue(pendingWritesAtom);
   const pending = writes[writeKeys.invite(n.nominee)];
+  const confirming = pending?.status === 'confirming';
   // The chip pops in when it takes the button's place, not when the page opens with it.
-  const pop = useChangedSinceMount(pending?.status === 'confirming');
-  if (pending?.status === 'confirming')
-    return <DoneChip label="On chain ✓ (confirming…)" settled={false} pop={pop} />;
+  const pop = useChangedSinceMount(confirming);
+  const name = displayName(n.nomineeName, n.nominee);
+  const label = `Nomination of ${name}`;
+  const consider = (mode: ConsideringRequest['mode']) =>
+    publishTarget && onConsider({ target: publishTarget, mode, label, name, nominee: true });
+  const first: ColumnAction | null =
+    admin && !confirming
+      ? {
+          text: 'First approval',
+          label: `First approval: ${name}`,
+          onClick: onFirst,
+          disabled: pending?.status === 'sending',
+        }
+      : null;
+  const considering =
+    admin && publishTarget
+      ? consideringColumnAction(mine, {
+          label,
+          canStart: true,
+          onSet: () => consider('set'),
+          onClear: () => consider('clear'),
+        })
+      : null;
   return (
-    <Button
-      variant="contained"
-      onClick={onStart}
-      disabled={pending?.status === 'sending'}
-      aria-label={`First approval: ${displayName(n.nomineeName, n.nominee)}`}
-      sx={{ minHeight: 44 }}
-    >
-      First approval
-    </Button>
+    <NominationCard
+      nomination={n}
+      now={now}
+      // The whole reason, as on a decision card (Simon, 2026-12-14).
+      hideNotes
+      comments
+      stateAbove
+      columnActions={admin ? { approved: first, considering } : undefined}
+      actions={
+        admin && confirming ? (
+          <DoneChip label="On chain ✓ (confirming…)" settled={false} pop={pop} />
+        ) : null
+      }
+    />
   );
 }
 

@@ -3,7 +3,14 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderPage, type RenderPageOptions } from '../../test/render';
 import { ADDR } from '../../test/world';
-import { addConsidering, addDoubles } from '../../../e2e/world.mjs';
+import {
+  MS_PER_BLOCK,
+  NOW,
+  TIP,
+  addConsidering,
+  addDoubles,
+  fakeAddress,
+} from '../../../e2e/world.mjs';
 import { base58Encode } from '../../qortal/base58';
 import { fetchCallsFor, mockQortalRequest, qortalCallsFor } from '../../test/setup';
 import HomePage from '../home/HomePage';
@@ -57,7 +64,7 @@ describe('Considering on the Decisions page', () => {
     expect(searches.every((p) => /limit=100/.test(p))).toBe(true);
   });
 
-  it('an admin marks a decision as considering: the fee first, then Considering (publishing…)', async () => {
+  it('an admin marks a decision as considering: the fee first, then Considering, publishing…', async () => {
     const u = user();
     const { world } = await openDecisions('admin');
     const pending = world.pending.find(
@@ -82,8 +89,17 @@ describe('Considering on the Decisions page', () => {
     });
     await u.click(within(dialog).getByRole('button', { name: 'Done' }));
     const after = await screen.findByRole('article', { name: /Add to MINTER, bob\+builder/ });
-    expect(await within(after).findByText('Considering (publishing…)')).toBeInTheDocument();
-    expect(within(after).getByRole('button', { name: /^No longer considering: / })).toBeDisabled();
+    // The Considering column's heading, filled (pressed) now, says so until QDN has it; No
+    // longer considering is a button of its own beside it, a struck-through circle.
+    const heading = await within(after).findByRole('button', {
+      name: /^Considering: .*\(publishing…\)$/,
+    });
+    expect(heading).toHaveAttribute('aria-pressed', 'true');
+    expect(heading).toHaveTextContent('publishing…');
+    expect(heading).toBeDisabled();
+    const stop = within(after).getByRole('button', { name: /^No longer considering: / });
+    expect(stop.querySelector('[data-testid="DoDisturbAltOutlinedIcon"]')).not.toBeNull();
+    expect(stop).toBeDisabled();
   }, 20_000);
 
   it('an admin who is considering can say they no longer are', async () => {
@@ -105,6 +121,10 @@ describe('Considering on the Decisions page', () => {
       await within(card).findByRole('list', { name: 'Considering: 1 Minter Admin' }, T)
     ).toHaveTextContent('Avery Admin');
     expect(within(card).getAllByText('Considering')).toHaveLength(2);
+    expect(within(card).getByRole('button', { name: /^Considering: / })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     await u.click(within(card).getByRole('button', { name: /^No longer considering: / }));
     const dialog = await screen.findByRole('dialog', { name: 'No longer considering' });
     expect(within(dialog).getByText(/QDN can’t delete a record/)).toBeVisible();
@@ -151,7 +171,7 @@ describe('Considering on the Decisions page', () => {
     let dialog = await screen.findByRole('dialog', { name: 'Mark as considering' });
     expect(dialog).toHaveTextContent(/Tell the other Minter Admins, and the nominee, that/);
     await u.click(within(dialog).getByRole('button', { name: 'Not now' }));
-    const kick = await screen.findByRole('article', { name: /^Remove from MINTER, Kai Target/ });
+    const kick = await screen.findByRole('article', { name: /^Kick, Kai Target/ });
     await u.click(await within(kick).findByRole('button', { name: /^Considering: / }, T));
     dialog = await screen.findByRole('dialog', { name: 'Mark as considering' });
     expect(dialog).toHaveTextContent(/Tell the other Minter Admins that you’ve looked at this/);
@@ -166,9 +186,9 @@ describe('Considering on the Decisions page', () => {
   });
 });
 
-describe('Considering again after a rejection', () => {
+describe('Considering after an answer', () => {
   type World = Parameters<NonNullable<RenderPageOptions['setup']>>[0];
-  const KICK = /^Remove from MINTER, Kai Target/;
+  const KICK = /^Kick, Kai Target/;
   /** Avery Admin's answer on the kick, `after` ms after it was proposed (in a block, or on its way). */
   const answerKick = (world: World, approval: boolean, after: number, confirmed = true) => {
     const kick = world.pending.find((t: { type: string }) => t.type === 'GROUP_KICK');
@@ -197,49 +217,89 @@ describe('Considering again after a rejection', () => {
     });
   };
 
-  it('offers Reconsidering to an admin whose rejection is in a block, worded for it', async () => {
+  /** Wait for the shared Considering read: Considering is offered on another card. */
+  const consideringRead = () => screen.findAllByRole('button', { name: /^Considering: / }, T);
+  const CONSIDERING_BUTTON = /^(Re)?[Cc]onsidering: /;
+
+  it('after a rejection, Considering is a plain heading: Approve replaces the rejection', async () => {
+    await openDecisions('admin', (world) => {
+      answerKick(world, false, 120_000);
+    });
+    const kick = screen.getByRole('article', { name: KICK });
+    expect(within(kick).getByText('You rejected')).toBeInTheDocument();
+    await consideringRead();
+    expect(within(kick).queryByRole('button', { name: CONSIDERING_BUTTON })).toBeNull();
+    expect(within(kick).getByRole('heading', { name: /^Considering/ })).toBeVisible();
+    expect(within(kick).getByRole('button', { name: /^Approve: / })).toBeVisible();
+    expect(within(kick).queryByRole('button', { name: /^No longer / })).toBeNull();
+  });
+
+  it('after an approval, Considering is a plain heading: Reject withdraws the approval', async () => {
+    await openDecisions('admin', (world) => {
+      answerKick(world, true, 120_000);
+    });
+    const kick = screen.getByRole('article', { name: KICK });
+    expect(within(kick).getByText('You approved ✓')).toBeInTheDocument();
+    await consideringRead();
+    expect(within(kick).queryByRole('button', { name: CONSIDERING_BUTTON })).toBeNull();
+    expect(within(kick).getByRole('heading', { name: /^Considering/ })).toBeVisible();
+    expect(within(kick).getByRole('button', { name: /^Reject: / })).toBeVisible();
+    expect(within(kick).queryByRole('button', { name: /^No longer / })).toBeNull();
+  });
+
+  it('a record from after an approval shows once, under it; No longer reconsidering clears it', async () => {
     const u = user();
     let pending = '';
     await openDecisions('admin', (world) => {
-      pending = answerKick(world, false, 120_000).signature;
+      pending = answerKick(world, true, 120_000).signature;
+      consideringKick(world, 180_000);
     });
-    mockQortalRequest('PUBLISH_QDN_RESOURCE', () => ({ type: 'ARBITRARY', signature: 'C3' }));
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', () => ({ type: 'ARBITRARY', signature: 'C4' }));
     const kick = screen.getByRole('article', { name: KICK });
-    expect(within(kick).getByText('You rejected')).toBeInTheDocument();
-    await u.click(
-      await within(kick).findByRole(
-        'button',
-        { name: 'Reconsidering: Remove from MINTER, Kai Target' },
-        T
-      )
-    );
-    const dialog = await screen.findByRole('dialog', { name: 'Mark as reconsidering' });
-    expect(within(dialog).getByText(/looking at this again after rejecting it/)).toBeVisible();
+    await within(kick).findByText('reconsidering', {}, T);
     expect(
-      within(dialog).getByText(/Your rejection still counts until you approve\./)
-    ).toBeVisible();
-    expect(within(dialog).getByText(/Approving later replaces it/)).toBeVisible();
+      within(kick).getByRole('list', { name: 'Approved by 3 Minter Admins' })
+    ).toHaveTextContent(/Avery Admin.*reconsidering.*Looking again\./);
+    expect(within(kick).queryByRole('list', { name: /^Considering: / })).toBeNull();
+    expect(within(kick).queryByRole('button', { name: CONSIDERING_BUTTON })).toBeNull();
+    expect(within(kick).getByRole('button', { name: /^Reject: / })).toBeVisible();
+    const stop = within(kick).getByRole('button', {
+      name: 'No longer reconsidering: Kick, Kai Target',
+    });
+    expect(stop.querySelector('[data-testid="DoDisturbAltOutlinedIcon"]')).not.toBeNull();
+    await u.click(stop);
+    const dialog = await screen.findByRole('dialog', { name: 'No longer reconsidering' });
+    expect(within(dialog).getByText(/your approval still counts\./)).toBeVisible();
     await u.click(within(dialog).getByRole('button', { name: 'Continue to Hub' }));
-    expect(await within(dialog).findByText('Marked as reconsidering', {}, T)).toBeInTheDocument();
+    expect(await within(dialog).findByText('Updated', {}, T)).toBeInTheDocument();
     expect(JSON.parse(atob(String(qortalCallsFor('PUBLISH_QDN_RESOURCE')[0].data64)))).toEqual({
       v: 1,
       pendingSignature: pending,
+      cleared: true,
     });
+    // No GROUP_APPROVAL: the approval on chain is untouched.
+    expect(qortalCallsFor('SIGN_TRANSACTION')).toHaveLength(0);
     await u.click(within(dialog).getByRole('button', { name: 'Done' }));
     const after = await screen.findByRole('article', { name: KICK });
-    expect(await within(after).findByText('Considering (publishing…)')).toBeInTheDocument();
+    expect(
+      await within(after).findByRole(
+        'button',
+        { name: /^No longer reconsidering: .*\(publishing…\)$/ },
+        T
+      )
+    ).toBeDisabled();
   }, 20_000);
 
-  it('a record from before the rejection stays hidden; one from after shows', async () => {
+  it('a record from before the rejection stays hidden; one from after shows under the rejection', async () => {
     await openDecisions('admin', (world) => {
       consideringKick(world, 60_000);
       answerKick(world, false, 120_000);
     });
     let kick = screen.getByRole('article', { name: KICK });
-    expect(
-      await within(kick).findByRole('button', { name: /^Reconsidering: / }, T)
-    ).toBeInTheDocument();
+    await consideringRead();
+    expect(within(kick).queryByText('reconsidering')).toBeNull();
     expect(within(kick).queryByText(/^Considering:/)).toBeNull();
+    expect(within(kick).queryByRole('button', { name: /^No longer / })).toBeNull();
     cleanup();
 
     await openDecisions('admin', (world) => {
@@ -247,12 +307,18 @@ describe('Considering again after a rejection', () => {
       consideringKick(world, 180_000);
     });
     kick = screen.getByRole('article', { name: KICK });
-    expect(await within(kick).findByRole('list', { name: /^Considering: / }, T)).toHaveTextContent(
-      'Avery Admin'
-    );
-    // The column's heading, and the admin's own chip.
-    expect(within(kick).getAllByText('Considering')).toHaveLength(2);
-    expect(within(kick).getByRole('button', { name: /^No longer considering: / })).toBeVisible();
+    // Once, under the rejection, which still counts: marked, with the note; not in Considering too.
+    const marked = await within(kick).findByText('reconsidering', {}, T);
+    // It wraps inside a phone's narrow column, as the name does.
+    expect(marked).toHaveStyle({ overflowWrap: 'anywhere' });
+    expect(
+      within(kick).getByRole('list', { name: 'Rejected by 1 Minter Admin' })
+    ).toHaveTextContent(/Avery Admin.*reconsidering.*Looking again\./);
+    expect(within(kick).queryByRole('list', { name: /^Considering: / })).toBeNull();
+    expect(within(kick).getByText('Nobody')).toBeVisible();
+    // The column's heading is a plain one; their way out is beside their own answer.
+    expect(within(kick).queryByRole('button', { name: CONSIDERING_BUTTON })).toBeNull();
+    expect(within(kick).getByRole('button', { name: /^No longer reconsidering: / })).toBeVisible();
     expect(within(kick).getByRole('button', { name: /^Approve: / })).toBeVisible();
   }, 20_000);
 
@@ -264,11 +330,14 @@ describe('Considering again after a rejection', () => {
     });
     const kick = screen.getByRole('article', { name: KICK });
     expect(await within(kick).findByText('You approved ✓', {}, T)).toBeInTheDocument();
+    await consideringRead();
     expect(within(kick).queryByText(/^Considering:/)).toBeNull();
-    expect(within(kick).queryByRole('button', { name: /^(Re)?[Cc]onsidering: / })).toBeNull();
+    expect(within(kick).queryByText('reconsidering')).toBeNull();
+    expect(within(kick).queryByRole('button', { name: CONSIDERING_BUTTON })).toBeNull();
+    expect(within(kick).queryByRole('button', { name: /^No longer / })).toBeNull();
   });
 
-  it('waits until the rejection is in a block, and is never offered on a double', async () => {
+  it('is not offered once a rejection is on its way, nor on a double', async () => {
     await openDecisions('admin', (world) => {
       answerKick(world, false, 120_000, false);
       const { alreadyAdmin } = addDoubles(world);
@@ -292,10 +361,9 @@ describe('Considering again after a rejection', () => {
     expect(within(kick).getByText('You rejected (confirming…)')).toBeInTheDocument();
     const double = screen.getByRole('article', { name: 'Become a Minter Admin, Admin C' });
     expect(within(double).getByText('You rejected')).toBeInTheDocument();
-    // Considering is offered elsewhere, so the shared read is in.
-    await screen.findAllByRole('button', { name: /^Considering: / }, T);
-    expect(within(kick).queryByRole('button', { name: /^(Re)?[Cc]onsidering: / })).toBeNull();
-    expect(within(double).queryByRole('button', { name: /^(Re)?[Cc]onsidering: / })).toBeNull();
+    await consideringRead();
+    expect(within(kick).queryByRole('button', { name: CONSIDERING_BUTTON })).toBeNull();
+    expect(within(double).queryByRole('button', { name: CONSIDERING_BUTTON })).toBeNull();
   });
 });
 
@@ -308,6 +376,37 @@ describe('Considering for the nominee and on Minter Profiles', () => {
     expect(
       await screen.findByText(/^2 Minter Admins are considering: they’ve looked at it/, {}, T)
     ).toBeVisible();
+  });
+
+  it("the nominee's Home counts an admin reconsidering their rejection under the rejection", async () => {
+    await renderPage(<HomePage />, {
+      persona: 'nominatedSigning',
+      setup: (world) => {
+        addConsidering(world);
+        // Admin K rejected about 4 hours ago, before their Considering record (3 hours ago).
+        const invite = world.pending.find(
+          (t: { invitee?: string }) => t.invitee === ADDR.nominatedSigning
+        );
+        const adminK = fakeAddress('admin-10');
+        const h = TIP - 200;
+        world.approvals.push({
+          type: 'GROUP_APPROVAL',
+          timestamp: NOW - (TIP - h) * MS_PER_BLOCK - 5_000,
+          signature: base58Encode(new Uint8Array(64).fill(77)),
+          txGroupId: 0,
+          blockHeight: h,
+          approvalStatus: 'NOT_REQUIRED',
+          creatorAddress: adminK,
+          adminPublicKey: world.accounts.get(adminK).publicKey,
+          pendingSignature: invite.signature,
+          approval: false,
+        });
+      },
+    });
+    expect(
+      await screen.findByText(/^1 Minter Admin is considering: they’ve looked at it/, {}, T)
+    ).toBeVisible();
+    expect(screen.queryByText(/^2 Minter Admins are considering/)).toBeNull();
   });
 
   it("a person's page shows who is considering their nomination", async () => {

@@ -3,27 +3,32 @@
  * top to bottom: what it is and to whom (with k of n), who proposed it and
  * when, the subject's profile (and the nomination behind an invite), the
  * time left to approve, who approved, who rejected and who is considering it
- * in three columns (AnswerColumns) with the tie rule once anyone rejects,
- * then the admin's own answer: Approve and Reject, "You approved ✓" with
- * Reject, or "You rejected" with Approve, each "(confirming…)" until it is
- * in a block, and their own Considering. An admin change says what it does
- * to the target; a decision a waiting admin change would tip over carries a
- * "Target may drop to …" chip. An invite, a removal, a ban and a new
- * Minter Admin show the community's Yes and No beside Copy link, and offer
- * them to anyone who isn't a Minter Admin (nor the account it is about)
- * where the admins' buttons are. Its public comments sit behind a
+ * in three columns (AnswerColumns) with the tie rule once anyone rejects. A
+ * Minter Admin answers in the columns' headings, which are their buttons:
+ * Approve and Reject, Reject once they approved, Approve once they rejected,
+ * and, until they answer, their own Considering (filled while they are, with
+ * No longer considering beside it). Under the columns, "You approved ✓" or
+ * "You rejected", each "(confirming…)" until it is in a block, with No longer
+ * reconsidering beside it for an admin whose Considering came after their
+ * answer (an earlier version, or another app, published it). An admin change
+ * says what it does to the target; a decision a waiting admin change would
+ * tip over carries a "Target may drop to …" chip. An invite, a kick, a
+ * ban and a new Minter Admin show the community's Yes and No beside Copy
+ * link, and offer them to anyone who isn't a Minter Admin (nor the account
+ * it is about) under the columns. Its public comments sit behind a
  * "Comments (n)" toggle, each marked with its writer's answer or vote.
  * Minter Admins also see its proposer's note for the Minter Admins under
  * the reason (AdminNote), and the comments for the Minter Admins only.
  *
- * A double (rules/double.ts) says so with a chip and a note, keeps Approve
- * and Reject as plain secondary buttons, offers no Considering and stays out
- * of Approve several.
+ * A double (rules/double.ts) says so with a chip and a note, offers no
+ * Considering and stays out of Approve several.
  */
 import { useId, useState } from 'react';
 import { Box, Button, Checkbox, Skeleton, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import { visuallyHidden } from '@mui/utils';
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
+import DoDisturbAltOutlinedIcon from '@mui/icons-material/DoDisturbAltOutlined';
 import { READY_LABEL } from '../../constants/words';
 import type { ChainNow } from '../../data/chain';
 import { effectiveBlocksMinted } from '../../data/accounts';
@@ -37,12 +42,13 @@ import { CommentsSection } from '../../components/comments/CommentsSection';
 import { AdminNote } from '../../components/decision/AdminNote';
 import { decisionNoteTarget } from '../../data/adminNotes';
 import { AnswerChip, SigningClock } from '../../components/decision/DecisionParts';
-import { AnswerColumns, type AnswerPerson } from '../../components/decision/AnswerColumns';
-import { tallyPeople } from '../../components/decision/answerPeople';
+import { AnswerColumns, type ColumnAction } from '../../components/decision/AnswerColumns';
+import { tallyPeople, withConsidering } from '../../components/decision/answerPeople';
 import {
-  ConsideringControls,
+  consideringColumnAction,
   type ConsideringRequest,
-} from '../../components/decision/Considering';
+  type Reconsidered,
+} from '../../components/decision/considering';
 import { answerBadges, withCommunityBadges } from '../../components/comments/answerBadges';
 import { CommunitySummary, CommunityVoteControls } from '../../components/community/CommunityVotes';
 import { useCommunityVoter, useCommunityVotes } from '../../hooks/useCommunityVotes';
@@ -54,6 +60,8 @@ import { decisionPath } from '../../routes/paths';
 import { ProgressRing } from '../../components/common/ProgressRing';
 import { Card, DecisionPhaseChip } from '../../components/common/Section';
 import { primarySoft } from '../../hub-theme';
+import { readableTone } from '../../utils/readable';
+import type { MyConsideringState } from '../../rules/considering';
 import { formatBlock, formatCount, formatDate, formatRelative } from '../../utils/format';
 import { usePendingAnswers } from '../../writes/optimistic';
 import type { DecisionRisk, ShiftScenario } from '../../rules/targetShift';
@@ -151,6 +159,15 @@ export interface DecisionCardProps {
    * edge in it, as By type's sections give their cards.
    */
   accent?: string;
+  /**
+   * Its title is said above it: by its section's header (By type, when all
+   * its cards share it: decisionGroups.ts → sectionHeading) or its own page's
+   * header. The card doesn't show it again; it stays the card's heading for
+   * screen readers.
+   */
+  titleAbove?: boolean;
+  /** Its section's header shows its phase chip, so the card doesn't. */
+  phaseAbove?: boolean;
 }
 
 export function DecisionCard(props: DecisionCardProps) {
@@ -179,6 +196,8 @@ export function DecisionCard(props: DecisionCardProps) {
     copyLink = true,
     commentsOpen = false,
     accent,
+    titleAbove = false,
+    phaseAbove = false,
   } = props;
   const [riskOpen, setRiskOpen] = useState(false);
   const riskId = useId();
@@ -188,8 +207,6 @@ export function DecisionCard(props: DecisionCardProps) {
   const rejectable = canAct && canReject(d, view);
   const withdrawable = canAct && canWithdraw(d, view, now);
   const double = d.double ?? null;
-  // Rejected (in a block) and it can still count: they may say they are reconsidering.
-  const reconsiderable = signable && view.shown === 'rejected' && view.settled;
   const tally = d.tally;
   const confirming = tally ? tally.inFlight.filter((x) => x.approval) : [];
   const title = decisionTitle(d);
@@ -210,7 +227,7 @@ export function DecisionCard(props: DecisionCardProps) {
     { enabled: COLLECTING_PHASES.has(d.phase), myAddress: canAct ? myAddress : null }
   );
   const collecting = COLLECTING_PHASES.has(d.phase);
-  // The community's votes on an invite's nominee, or on a removal, ban or new Minter
+  // The community's votes on an invite's nominee, or on a kick, ban or new Minter
   // Admin (from when it was proposed): read while it collects answers, cast (by anyone
   // who isn't a Minter Admin) while approvals can still count.
   const [node, setNode] = useState<HTMLElement | null>(null);
@@ -235,16 +252,31 @@ export function DecisionCard(props: DecisionCardProps) {
   // A proposal's votes say what they are on: its title with the name.
   const voteHeading = proposalVotes ? `${title}: ${subject.label}` : undefined;
   const voted = votes.tally.yes.length + votes.tally.no.length > 0;
-  const { approved: approvedPeople, rejected: rejectedPeople } = tallyPeople(tally, (address) =>
-    adminNames.has(address) ? adminNames.get(address) : undefined
+  const {
+    approved: approvedPeople,
+    rejected: rejectedPeople,
+    considering: consideringPeople,
+  } = withConsidering(
+    tallyPeople(tally, (address) =>
+      adminNames.has(address) ? adminNames.get(address) : undefined
+    ),
+    considering.people
   );
-  const consideringPeople: AnswerPerson[] = considering.people.map((p) => ({
-    address: p.address,
-    name: p.name,
-    note: p.note,
-  }));
   const answered = approvedPeople.length + rejectedPeople.length + consideringPeople.length > 0;
-  const badges = answerBadges(approvedPeople, rejectedPeople, consideringPeople);
+  // Considering is for before an answer: once the admin approves or rejects, its heading is a
+  // plain one, as everyone else's (Simon, 2026-12-17: Reconsidering after an answer was
+  // confusing). A record of theirs from after the answer (published by an earlier version or
+  // another app) still shows under that answer, "reconsidering", which still counts: they can
+  // say they no longer are, beside their own answer under the columns.
+  const reconsidered: Reconsidered | null =
+    canAct && collecting && myAddress
+      ? approvedPeople.some((p) => p.address === myAddress && p.reconsidering)
+        ? 'approved'
+        : rejectedPeople.some((p) => p.address === myAddress && p.reconsidering)
+          ? 'rejected'
+          : null
+      : null;
+  const badges = answerBadges(approvedPeople, rejectedPeople, considering.people);
   const consider = (mode: ConsideringRequest['mode']) =>
     considering.publishTarget &&
     onConsider?.({
@@ -254,8 +286,49 @@ export function DecisionCard(props: DecisionCardProps) {
       name: d.subject ? subject.label : null,
       // Only an invite has a nominee who reads it too.
       nominee: d.kind === 'invite',
-      again: reconsiderable,
+      again: mode === 'clear' ? reconsidered : null,
     });
+  // The admin's answers, as the columns' headings (instead of buttons under them).
+  const approveAction: ColumnAction | null = !canAct
+    ? null
+    : view.sending === 'sign'
+      ? { text: SENDING_TEXT.sign, label: SENDING_TEXT.sign, disabled: true }
+      : signable
+        ? { text: 'Approve', label: `Approve: ${fullTitle}`, onClick: () => onSign?.(d) }
+        : null;
+  const rejectAction: ColumnAction | null = !canAct
+    ? null
+    : view.sending === 'reject' || view.sending === 'withdraw'
+      ? { text: SENDING_TEXT.reject, label: SENDING_TEXT.reject, disabled: true }
+      : rejectable || withdrawable
+        ? {
+            text: 'Reject',
+            label: `Reject: ${fullTitle}`,
+            // After their own approval, a rejection withdraws it.
+            onClick: () => (rejectable ? onReject?.(d) : onWithdraw?.(d)),
+          }
+        : null;
+  const consideringAction =
+    canAct && collecting && view.shown === 'none'
+      ? consideringColumnAction(considering.mine, {
+          label: fullTitle,
+          // Never on a double.
+          canStart: rejectable && !double,
+          onSet: () => consider('set'),
+          onClear: () => consider('clear'),
+        })
+      : null;
+  const acting = Boolean(approveAction || rejectAction || consideringAction);
+  const notes = canAct
+    ? {
+        replaces: signable && view.shown === 'rejected',
+        leftOut: Boolean(selecting && double && (signable || rejectable) && view.shown === 'none'),
+        failed: view.failed && (signable || rejectable || withdrawable),
+      }
+    : null;
+  const answerRow = Boolean(
+    notes && (view.label || reconsidered || notes.replaces || notes.leftOut || notes.failed)
+  );
 
   return (
     <Card
@@ -297,21 +370,30 @@ export function DecisionCard(props: DecisionCardProps) {
           />
         ) : null}
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-            <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
+          {titleAbove ? (
+            <Typography component="h3" sx={visuallyHidden}>
               {title}
             </Typography>
-            <DecisionPhaseChip phase={d.phase} />
-            {double ? <DoubleChip decision={d} double={double} /> : null}
-            {risk && labelOf ? (
-              <TargetRiskChip
-                risk={risk}
-                open={riskOpen}
-                onToggle={() => setRiskOpen((v) => !v)}
-                controls={riskId}
-              />
-            ) : null}
-          </Box>
+          ) : null}
+          {!titleAbove || !phaseAbove || double || (risk && labelOf) ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+              {titleAbove ? null : (
+                <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
+                  {title}
+                </Typography>
+              )}
+              {phaseAbove ? null : <DecisionPhaseChip phase={d.phase} />}
+              {double ? <DoubleChip decision={d} double={double} /> : null}
+              {risk && labelOf ? (
+                <TargetRiskChip
+                  risk={risk}
+                  open={riskOpen}
+                  onToggle={() => setRiskOpen((v) => !v)}
+                  controls={riskId}
+                />
+              ) : null}
+            </Box>
+          ) : null}
           {d.subject ? (
             <PersonChip
               address={d.subject}
@@ -394,11 +476,16 @@ export function DecisionCard(props: DecisionCardProps) {
         <SigningClock now={now} height={d.window.lastUsefulSignatureHeight} detailVisible />
       ) : null}
 
-      {tally && answered ? (
+      {(tally && answered) || acting ? (
         <AnswerColumns
           approved={approvedPeople}
           rejected={rejectedPeople}
           considering={collecting ? consideringPeople : null}
+          actions={{
+            approved: approveAction,
+            rejected: rejectAction,
+            considering: consideringAction,
+          }}
         />
       ) : tally && collecting ? (
         <Typography variant="body2" color="text.secondary">
@@ -418,84 +505,36 @@ export function DecisionCard(props: DecisionCardProps) {
         </Typography>
       ) : null}
 
-      {canAct ? (
+      {notes && answerRow ? (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
           <AnswerChip view={view} />
-          {considering.mine ? (
-            <ConsideringControls
+          {reconsidered && considering.mine ? (
+            <NoLongerReconsidering
               mine={considering.mine}
               label={fullTitle}
-              // Never on a double.
-              canStart={(rejectable || reconsiderable) && !double}
-              again={reconsiderable}
-              onSet={() => consider('set')}
-              onClear={() => consider('clear')}
+              onClick={() => consider('clear')}
             />
           ) : null}
-          {view.sending ? (
-            <Button variant="contained" disabled sx={{ minHeight: 44 }}>
-              {SENDING_TEXT[view.sending]}
-            </Button>
-          ) : null}
-          {signable && view.shown === 'rejected' ? (
+          {notes.replaces ? (
             <Typography variant="body2" color="text.secondary" sx={{ flexBasis: '100%' }}>
               You rejected this. Approving replaces your rejection: only your latest answer counts.
             </Typography>
           ) : null}
-          {selecting && double && (signable || rejectable) && view.shown === 'none' ? (
+          {notes.leftOut && double ? (
             <Typography variant="body2" color="text.secondary" sx={{ flexBasis: '100%' }}>
               {doubleLeftOutText({ kind: d.kind, double })}.
             </Typography>
           ) : null}
-          {view.failed && (signable || rejectable || withdrawable) ? (
+          {notes.failed ? (
             <Typography variant="body2" sx={{ flexBasis: '100%' }}>
               Your last try hasn’t shown up yet. Wait a minute before trying again.
             </Typography>
-          ) : null}
-          {withdrawable ? (
-            <Button
-              variant="outlined"
-              color="inherit"
-              onClick={() => onWithdraw?.(d)}
-              aria-label={`Reject: ${fullTitle}`}
-              sx={{ minHeight: 44, ml: 'auto', textAlign: 'left' }}
-            >
-              Reject
-            </Button>
-          ) : null}
-          {rejectable || signable ? (
-            // Reject and Sign stay side by side, at the end, when the row wraps on phones.
-            <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
-              {rejectable ? (
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  onClick={() => onReject?.(d)}
-                  aria-label={`Reject: ${fullTitle}`}
-                  sx={{ minHeight: 44, minWidth: 96 }}
-                >
-                  Reject
-                </Button>
-              ) : null}
-              {signable ? (
-                <Button
-                  // A double needs no signature: Sign stays, as a secondary button
-                  // (never on a removal that is a double: canSign).
-                  variant={double ? 'outlined' : 'contained'}
-                  onClick={() => onSign?.(d)}
-                  aria-label={`Approve: ${fullTitle}`}
-                  sx={{ minHeight: 44, minWidth: 96 }}
-                >
-                  Approve
-                </Button>
-              ) : null}
-            </Box>
           ) : null}
         </Box>
       ) : null}
 
       {voter && votes.mine ? (
-        // Where a Minter Admin's Reject and Approve are.
+        // Under the columns, where a Minter Admin's own answer shows.
         <Box
           sx={{
             display: 'flex',
@@ -538,6 +577,47 @@ export function DecisionCard(props: DecisionCardProps) {
         answers={withCommunityBadges(badges, votes.tally)}
       />
     </Card>
+  );
+}
+
+/**
+ * Beside the admin's own answer when their Considering came after it: takes it
+ * back (a cleared record). Publishing… while Hub's dialog is up, then
+ * "(publishing…)" until QDN has it.
+ */
+function NoLongerReconsidering({
+  mine,
+  label,
+  onClick,
+}: {
+  mine: MyConsideringState;
+  /** Names the card for screen readers. */
+  label: string;
+  onClick: () => void;
+}) {
+  const text = mine.sending ? 'Publishing…' : 'No longer reconsidering';
+  const note = !mine.sending && mine.busy ? 'publishing…' : null;
+  return (
+    <Button
+      variant="outlined"
+      color="inherit"
+      onClick={onClick}
+      disabled={mine.busy}
+      startIcon={<DoDisturbAltOutlinedIcon aria-hidden />}
+      aria-label={`${text}: ${label}${note ? ` (${note})` : ''}`}
+      sx={(theme) => ({
+        minHeight: 44,
+        borderColor: alpha(theme.palette.error.main, 0.5),
+        '& .MuiButton-startIcon svg': { color: readableTone(theme, 'error') },
+      })}
+    >
+      {text}
+      {note ? (
+        <Box component="span" sx={{ ml: 0.5, fontWeight: 400 }}>
+          ({note})
+        </Box>
+      ) : null}
+    </Button>
   );
 }
 

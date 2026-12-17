@@ -13,6 +13,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Typography } from '@mui/material';
+import { useTheme, type Theme } from '@mui/material/styles';
+import { visuallyHidden } from '@mui/utils';
 import TravelExploreOutlinedIcon from '@mui/icons-material/TravelExploreOutlined';
 import { CopyLinkButton } from '../../components/common/CopyLinkButton';
 import { PersonChip } from '../../components/common/Person';
@@ -62,8 +64,10 @@ import { RejectDialog, type RejectMode } from './RejectDialog';
 import type { LabelOf } from './targetShiftUi';
 import type { ShiftScenario } from '../../rules/targetShift';
 import { decisionCardId } from './decisionUi';
+import { decisionGroup } from './decisionGroups';
+import { SECTION_ICON, sectionAccent } from './sectionAccents';
 import { impactIn, riskIn, useShift } from './useShift';
-import type { ConsideringRequest } from '../../components/decision/Considering';
+import type { ConsideringRequest } from '../../components/decision/considering';
 import { ConsideringDialog } from '../../components/decision/ConsideringDialog';
 import { peekQuery } from '../../data/query';
 import { signerOf } from '../../state/session';
@@ -73,8 +77,36 @@ import { withMarkedName } from '../../components/common/markedText';
 /** The card's section heading (Section id "decision-card"), waiting or decided. */
 const CARD_HEADING_ID = 'decision-card-title';
 
-/** The section a waiting decision's card sits in (one that ended sits in "Decided"). */
-const NOT_DECIDED = 'Not decided yet';
+/** A Section's `title`, `accent` and `icon`. */
+interface KindPanel {
+  title: string;
+  accent: string;
+  icon: ReactNode;
+}
+
+/**
+ * The card's section as Decisions' By type draws a section of one card, so
+ * a shared link shows at a glance what it is (Simon, 2026-12-16: "the red
+ * Kick background, just like it shows in decisions, and for other options
+ * too"): named after the card's title ("it should say Kick"), in its kind's
+ * colour, with its icon. Waiting or decided alike: the card's chip says
+ * which (Collecting approvals, Approved, Expired…).
+ */
+function kindPanel(theme: Theme, tx: TxRow, decline = false): KindPanel {
+  const kind = decisionKind(tx);
+  const key = decisionGroup({ kind, decline });
+  const Icon = SECTION_ICON[key];
+  return {
+    title: decisionTitle({
+      kind,
+      subject: decisionSubject(tx),
+      creatorAddress: tx.creatorAddress ?? null,
+      decline,
+    }),
+    accent: sectionAccent(theme, key),
+    icon: <Icon />,
+  };
+}
 
 export default function DecisionPage() {
   const { signature: param = '' } = useParams();
@@ -235,6 +267,7 @@ function LinkView({
   const admins = useAdmins();
   const chain = useChainNow();
   const group = useGroupInfo();
+  const theme = useTheme();
   // A decided invite: the nomination it answered, whose nominator proposed it (DecidedCard).
   const decidedInvite = link.kind === 'decided' && link.tx.type === 'GROUP_INVITE';
   const invitee = decidedInvite ? decisionSubject(link.tx) : null;
@@ -310,7 +343,7 @@ function LinkView({
       ) : !viewerIsAdmin ? (
         <AdminsOnly />
       ) : (
-        <Section title={NOT_DECIDED} id="decision-card">
+        <Section id="decision-card" {...kindPanel(theme, link.tx)}>
           <UnusualView tx={link.tx} />
         </Section>
       );
@@ -318,11 +351,13 @@ function LinkView({
     content = (
       <PendingView
         tx={link.tx}
+        decline={link.decline}
         signature={signature}
         since={linkLoadedAt}
         linkError={linkError}
         reread={reread}
         open={openers}
+        panel={kindPanel(theme, link.tx, link.decline)}
       />
     );
   else {
@@ -331,7 +366,7 @@ function LinkView({
     );
     content = (
       <>
-        <Section title="Decided" id="decision-card">
+        <Section id="decision-card" {...kindPanel(theme, link.tx, link.decline)}>
           {chain.data ? (
             <DecidedCard
               link={link}
@@ -367,7 +402,8 @@ function UnusualView({ tx }: { tx: TxRow }) {
   const subject = decisionSubject(tx);
   return (
     <Card sx={{ display: 'flex', flexDirection: 'column', gap: 1, borderColor: 'warning.main' }}>
-      <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
+      {/* The page's header names it: the card's title is for screen readers. */}
+      <Typography component="h3" sx={visuallyHidden}>
         {decisionTitle({
           kind: decisionKind(tx),
           subject,
@@ -432,13 +468,17 @@ function MoreLinks({ tx, nominator = null }: { tx: TxRow; nominator?: string | n
 /** Still collecting signatures: the queue's own card, live, with Sign for Minter Admins. */
 function PendingView({
   tx,
+  decline = false,
   signature,
   since,
   linkError,
   reread,
   open,
+  panel,
 }: {
   tx: TxRow;
+  /** A kick that declines a join request (data/decisionLink.ts). */
+  decline?: boolean;
   signature: string;
   /** When the link was read: a queue read after it that no longer lists it means it was decided. */
   since: number;
@@ -446,6 +486,8 @@ function PendingView({
   linkError: boolean;
   reread: () => void;
   open: DialogOpeners;
+  /** The card's section in its kind's colour (kindPanel). */
+  panel: KindPanel;
 }) {
   const session = useSession();
   const queue = useDecisions();
@@ -488,9 +530,9 @@ function PendingView({
   }
   if (!decision)
     return (
-      <Section title={NOT_DECIDED} id="decision-card">
+      <Section id="decision-card" {...panel}>
         {!gone ? (
-          <NotInQueue tx={tx} />
+          <NotInQueue tx={tx} decline={decline} />
         ) : linkError ? (
           <ErrorState
             compact
@@ -541,7 +583,7 @@ function PendingView({
 
   return (
     <>
-      <Section title={NOT_DECIDED} id="decision-card">
+      <Section id="decision-card" {...panel}>
         <DecisionCard
           decision={decision}
           now={data.now}
@@ -560,6 +602,9 @@ function PendingView({
           impact={impactIn(shift, decision)}
           risk={riskIn(shift, decision)}
           labelOf={labelOf}
+          // The header names it ("Kick: <name>") and copies its link, so the card repeats
+          // neither (Simon, 2026-12-16).
+          titleAbove
           copyLink={false}
           commentsOpen
         />
@@ -577,18 +622,20 @@ function PendingView({
 }
 
 /** Waiting, but the node's queue doesn't list it yet (it was sent a moment ago). */
-function NotInQueue({ tx }: { tx: TxRow }) {
+function NotInQueue({ tx, decline }: { tx: TxRow; decline: boolean }) {
   const subject = decisionSubject(tx);
   return (
     <Card sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+      {/* The page's header names it: the card's title is for screen readers. */}
+      <Typography component="h3" sx={visuallyHidden}>
+        {decisionTitle({
+          kind: decisionKind(tx),
+          subject,
+          creatorAddress: tx.creatorAddress ?? null,
+          decline,
+        })}
+      </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-        <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
-          {decisionTitle({
-            kind: decisionKind(tx),
-            subject,
-            creatorAddress: tx.creatorAddress ?? null,
-          })}
-        </Typography>
         <ToneChip size="small" color="primary" label={OUTCOME_LABEL.pending} />
       </Box>
       {subject ? <PersonChip address={subject} size={40} /> : null}

@@ -177,7 +177,11 @@ describe('CommentsSection', () => {
     expect(within(commentLi(ids.spam)).queryByText(/Cheap QORT/)).toBeNull();
     const replies = within(list).getByRole('list', { name: 'Replies to Member 7' });
     expect(within(replies).getByText('Replying to Nora Nominator')).toBeVisible();
-    expect(within(replies).getByRole('button', { name: 'WEBSITE/WrenNodeGuide' })).toBeVisible();
+    expect(
+      within(replies).getByRole('link', {
+        name: 'qortal://WEBSITE/WrenNodeGuide (opens in a new tab)',
+      })
+    ).toBeVisible();
     expect(within(commentLi(ids.online)).getByText(/· edited/)).toBeVisible();
     expect(within(commentLi(ids.deleted)).getByText('Deleted')).toBeVisible();
     expect(within(commentLi(ids.civil)).getByText(/keep it about minting/)).toBeVisible();

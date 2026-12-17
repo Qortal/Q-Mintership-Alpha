@@ -124,7 +124,7 @@ export function newDecisionVoteIdentifier(
   id: string = randomCommentId()
 ): string {
   if (!isDecisionVoteKind(kind))
-    throw new Error('Votes are only on removals, bans and new admins.');
+    throw new Error('Votes are only on kicks, bans and new admins.');
   if (!isAddress(subject)) throw new Error('Not a valid Qortal address.');
   if (!isVote(vote)) throw new Error('A vote is Yes or No.');
   const identifier = `${decisionVoteSearchPrefix(kind, subject)}${vote}-${id}`;
@@ -151,7 +151,7 @@ export function buildDecisionVote(
   vote: CommunityVoteValue
 ): DecisionVoteRecord {
   if (!isDecisionVoteKind(kind))
-    throw new Error('Votes are only on removals, bans and new admins.');
+    throw new Error('Votes are only on kicks, bans and new admins.');
   if (!isAddress(subject)) throw new Error('Not a valid Qortal address.');
   if (!isVote(vote)) throw new Error('A vote is Yes or No.');
   return { v: 1, kind, subjectAddress: subject, vote };

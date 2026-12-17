@@ -14,7 +14,9 @@
  *          for the Minter Admins only, in the same thread as the public
  *          comments; a comment's own shape (data/commentRecords.ts), and a
  *          reply may answer a public comment or another one of these.
- *          { v: 1, key, text, replyTo?, edited?, deleted? }
+ *          { v: 1, key, text, replyTo?, edited?, deleted?, images? }
+ *          Its pictures are IMAGE_PRIVATE, encrypted to the same keys
+ *          (data/commentImages.ts).
  *
  * `key` is a comment key: the first 40 characters of the decision's
  * signature, or the nominee's address for a nomination still waiting for
@@ -27,12 +29,15 @@
  * (data/adminNotes.ts).
  */
 import { ADMIN_POLL_SERVICE } from './adminPollRecords';
+import { parseCommentImages, type CommentImage } from './commentImages';
 import {
   COMMENT_MAX,
+  commentTextProblems,
   IDENTIFIER_MAX,
   isCommentKey,
   normaliseCommentText,
   parseCommentIdentifier,
+  publishedCommentText,
   randomCommentId,
   type CommentRecord,
 } from './commentRecords';
@@ -146,22 +151,28 @@ export interface AdminCommentInput {
   /** The identifier of the comment it answers: a public one, or another Minter Admins' one. */
   replyTo?: string | null;
   edited?: boolean;
+  /** Its pictures, already named (data/commentImages.ts). */
+  images?: readonly CommentImage[];
 }
 
 /** The Minter Admins' comment to publish. Throws when the input has problems. */
 export function buildAdminComment(input: AdminCommentInput): AdminCommentRecord {
   if (!isCommentKey(input.key)) throw new Error('Not a decision or a nomination.');
-  const clean = normaliseCommentText(input.text);
-  if (!clean) throw new Error('Write something first.');
-  if (clean.length > COMMENT_MAX)
-    throw new Error(`Keep it under ${COMMENT_MAX.toLocaleString('en-US')} characters.`);
-  const record: AdminCommentRecord = { v: 1, key: input.key, text: clean };
+  const images = input.images ?? [];
+  const problems = commentTextProblems(input.text, images.length);
+  if (problems.length) throw new Error(problems.join(' '));
+  const record: AdminCommentRecord = {
+    v: 1,
+    key: input.key,
+    text: publishedCommentText(input.text, images.length),
+  };
   if (input.replyTo) {
     if (!isAnyCommentIdentifier(input.replyTo))
       throw new Error('That reply has nothing to answer.');
     record.replyTo = input.replyTo;
   }
   if (input.edited) record.edited = true;
+  if (images.length) record.images = images.map((image) => ({ ...image }));
   return record;
 }
 
@@ -204,5 +215,7 @@ export function parseAdminComment(body: unknown, identifier: string): AdminComme
   if (!text || text.length > COMMENT_MAX) return null;
   record.text = text;
   if (b.edited === true) record.edited = true;
+  const images = parseCommentImages(b.images, identifier);
+  if (images) record.images = images;
   return record;
 }

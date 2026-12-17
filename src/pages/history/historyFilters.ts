@@ -9,14 +9,15 @@
  * (their rows say so). Joined MINTER is everyone who became a member: an
  * approved invite that added someone who had asked to join is there as well
  * as under Invites. A kick that declined a join request is its own type,
- * as are removals and bans; making, removing, becoming a Minter Admin and
+ * as are kicks and bans; making, removing, becoming a Minter Admin and
  * stepping down share one. Decision types are searched by type over the
  * period (data/historySearch.ts); all types, joins, join requests and leaves
  * are read in 30-day windows. Minter Admin polls are a type too, for Minter
  * Admins only (parts/ClosedPolls.tsx reads them), and so are the nominations
  * that lapsed with no Minter Admin's signature (from the nominations read).
- * Pure, so the order and the
- * names are pinned by tests.
+ * Kicks keep the key `removal` from before they were named as Core names
+ * them (Simon, 2026-12-15), so older links still open them. Pure, so the
+ * order and the names are pinned by tests.
  */
 import { HISTORY_MAX_WINDOWS, HISTORY_WINDOW_DAYS, type TimelineEvent } from '../../data/timeline';
 import type { GroupTxType } from '../../data/types';
@@ -46,7 +47,7 @@ export const HISTORY_TYPES: ReadonlyArray<{ key: HistoryType; label: string }> =
   { key: 'joinRequest', label: 'Join requests' },
   { key: 'joined', label: 'Joined MINTER' },
   { key: 'declined', label: 'Declined requests' },
-  { key: 'removal', label: 'Removals' },
+  { key: 'removal', label: 'Kicks' },
   { key: 'ban', label: 'Bans' },
   { key: 'left', label: 'Left MINTER' },
   { key: 'liftBan', label: 'Bans lifted' },

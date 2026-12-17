@@ -2,7 +2,7 @@
  * A list of accounts to pick from, as Requested to join MINTER Group is for
  * Decline a join request (Simon, 2026-10-18: "when clicking lift a ban I
  * would like to have a list of the banned accounts at the bottom too. The
- * same with cancel approved invite and others"): the members for Remove a
+ * same with cancel approved invite and others"): the members for Kick a
  * member, the Minter Admins for Remove a Minter Admin, the bans in force for
  * Lift a ban, and so on, each page giving its own rows and words.
  *

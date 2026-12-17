@@ -66,7 +66,7 @@ describe('Since your last visit: Minter Admins', () => {
     // list under the hero already shows the urgent ones.
     const row = (await within(region).findByText('7 new decisions', {}, T)).closest('li');
     expect(row).toHaveTextContent(
-      'Ban from MINTER: Ben Target; Add to MINTER: bob+builder, and 5 more. 5 are waiting for your answer.'
+      'Ban: Ben Target; Add to MINTER: bob+builder, and 5 more. 5 are waiting for your answer.'
     );
     expect(within(region).getByRole('link', { name: 'Review the new decisions' })).toHaveAttribute(
       'href',
@@ -167,11 +167,7 @@ describe('Since your last visit: Minter Admins', () => {
       },
     });
     const region = await panel();
-    const open = await within(region).findByRole(
-      'link',
-      { name: 'Open: Remove from MINTER: Kai Target' },
-      T
-    );
+    const open = await within(region).findByRole('link', { name: 'Open: Kick: Kai Target' }, T);
     expect(open.closest('li')).toHaveTextContent(
       'New · 2 of 8 approvals · waiting for your answer'
     );

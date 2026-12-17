@@ -254,9 +254,9 @@ export async function guardKick(signer: Signer, member: string): Promise<string 
     findWaiting('GROUP_KICK', member),
   ]);
   if (membership.isAdmin)
-    return 'Minter Admins can’t be removed directly. Propose removing their admin role first.';
+    return 'Minter Admins can’t be kicked directly. Propose removing their admin role first.';
   if (!membership.isMember && !joinRequest) return 'Not in MINTER, and no join request to decline.';
-  if (waiting) return 'A removal for this member is already waiting for approvals.';
+  if (waiting) return 'A kick for this member is already waiting for approvals.';
   return null;
 }
 
@@ -277,7 +277,7 @@ export async function guardDecline(signer: Signer, address: string): Promise<str
   if (membership.isAdmin)
     return 'This is a Minter Admin, in MINTER already: there’s no join request to decline.';
   if (membership.isMember)
-    return 'Already in MINTER, so there’s no join request to decline. To remove them, use Remove a member.';
+    return 'Already in MINTER, so there’s no join request to decline. To kick them, use Kick a member.';
   if (!joinRequest)
     return 'This account hasn’t asked to join MINTER, so there’s no join request to decline.';
   if (kick) return 'Declining this join request is already waiting for approvals.';

@@ -68,7 +68,7 @@ describe('History page: on chain', () => {
     expect(screen.getByLabelText('When')).toHaveValue('60');
     const kicked = await screen.findByText(PEOPLE.kicked.name as string);
     const item = kicked.closest('li') as HTMLElement;
-    expect(within(item).getByText('Removed from MINTER')).toBeInTheDocument();
+    expect(within(item).getByText('Kicked from MINTER')).toBeInTheDocument();
     expect(within(item).getByText(/Reason: “Kicked by Minter Admins”/)).toBeInTheDocument();
     expect(within(item).getByText(/proposed by/)).toBeInTheDocument();
     for (const path of fetchCallsFor('/transactions/search')) {
@@ -168,7 +168,7 @@ describe('History page: filters', () => {
       'Join requests',
       'Joined MINTER',
       'Declined requests',
-      'Removals',
+      'Kicks',
       'Bans',
       'Left MINTER',
       'Bans lifted',
@@ -217,9 +217,7 @@ describe('History page: filters', () => {
     expect(within(item).getByText('Banned from MINTER')).toBeInTheDocument();
     expect(within(item).getByText(/Permanent/)).toBeInTheDocument();
     for (const each of within(list).getAllByRole('listitem'))
-      expect(
-        within(each).getByText(/^(Banned from MINTER|Proposed: Ban from MINTER)$/)
-      ).toBeInTheDocument();
+      expect(within(each).getByText(/^(Banned from MINTER|Proposed: Ban)$/)).toBeInTheDocument();
     expect(screen.getByText(/^\d+ events? in the last 120 days\.$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show the last year' })).toBeInTheDocument();
     const searches = typeSearches('GROUP_BAN');
@@ -232,14 +230,14 @@ describe('History page: filters', () => {
     }
   });
 
-  it('tells removals from declined join requests, each in one search', async () => {
+  it('tells kicks from declined join requests, each in one search', async () => {
     await renderPage(<HistoryPage />, {
       persona: 'learner',
       path: '/history?type=removal&period=60',
       setup: (world) => void addDecline(world),
     });
     const removals = await screen.findByRole('group', {
-      name: 'MINTER events: Removals, newest first',
+      name: 'MINTER events: Kicks, newest first',
     });
     // Kit was removed about 47 days ago.
     expect(await within(removals).findByText(PEOPLE.kicked.name as string)).toBeInTheDocument();
@@ -493,7 +491,7 @@ describe('History page: before group approval', () => {
       'Invited to MINTER',
     ]);
     expect(titles(EARLY.kicked.name)).toEqual([
-      'Removed from MINTER',
+      'Kicked from MINTER',
       'Joined MINTER',
       'Invited to MINTER',
     ]);
@@ -514,9 +512,9 @@ describe('History page: before group approval', () => {
       path: '/history?type=removal&period=all',
       setup: (world) => void addEarlyEra(world),
     });
-    const removals = await wholeList('MINTER events: Removals, newest first');
+    const removals = await wholeList('MINTER events: Kicks, newest first');
     expect(
-      within(await itemFor(removals, EARLY.kicked.name)).getByText('Removed from MINTER')
+      within(await itemFor(removals, EARLY.kicked.name)).getByText('Kicked from MINTER')
     ).toBeInTheDocument();
     const filters = screen.getByRole('group', { name: 'Show one type of event' });
     await userEvent.click(within(filters).getByRole('button', { name: 'Minter Admin changes' }));
@@ -541,7 +539,7 @@ describe('History page: before group approval', () => {
     });
     const list = await wholeList('MINTER events, newest first');
     expect(
-      within(await itemFor(list, EARLY.kicked.name)).getByText('Removed from MINTER')
+      within(await itemFor(list, EARLY.kicked.name)).getByText('Kicked from MINTER')
     ).toBeInTheDocument();
     expect(
       within(await itemFor(list, EARLY.joined.name)).getByText('Made a Minter Admin')

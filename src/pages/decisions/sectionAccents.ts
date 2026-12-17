@@ -20,6 +20,7 @@ import HowToRegOutlinedIcon from '@mui/icons-material/HowToRegOutlined';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined';
 import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined';
+import PersonRemoveOutlinedIcon from '@mui/icons-material/PersonRemoveOutlined';
 import PollOutlinedIcon from '@mui/icons-material/PollOutlined';
 import type { DecisionGroup } from './decisionGroups';
 
@@ -27,6 +28,7 @@ export type SectionAccent = DecisionGroup | 'waiting' | 'polls' | 'neutral';
 
 /** Hues (degrees) the theme's info blue is turned to. */
 const TURNED: Partial<Record<SectionAccent, number>> = {
+  ban: 340, // rose: kicks keep the red they had with bans, so the two read apart
   liftBan: 170, // teal
   cancelInvite: 45, // amber
   admins: 235, // indigo
@@ -54,7 +56,7 @@ export function sectionAccent(theme: Theme, key: SectionAccent): string {
       return p.success.main;
     case 'decline':
       return p.warning.main;
-    case 'removal':
+    case 'kick':
       return p.error.main;
     case 'waiting':
       return p.info.main;
@@ -67,7 +69,8 @@ export function sectionAccent(theme: Theme, key: SectionAccent): string {
 export const SECTION_ICON: Record<Exclude<SectionAccent, 'neutral'>, SvgIconComponent> = {
   invite: PersonAddAlt1OutlinedIcon,
   decline: PersonOffOutlinedIcon,
-  removal: BlockOutlinedIcon,
+  kick: PersonRemoveOutlinedIcon,
+  ban: BlockOutlinedIcon,
   liftBan: LockOpenOutlinedIcon,
   cancelInvite: CancelOutlinedIcon,
   admins: AdminPanelSettingsOutlinedIcon,

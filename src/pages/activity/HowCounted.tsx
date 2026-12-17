@@ -57,7 +57,7 @@ export function HowCounted({ data }: { data: ActivityData | undefined }) {
         }}
       >
         <Typography component="li" variant="body2">
-          Only answers on MINTER decisions count: adding someone, removing or banning them, lifting
+          Only answers on MINTER decisions count: adding someone, kicking or banning them, lifting
           a ban, cancelling an invite, and making or removing a Minter Admin.
         </Typography>
         <Typography component="li" variant="body2">

@@ -11,6 +11,11 @@
  *    a minute. Only when nothing turns up does it say the outcome is unknown.
  *
  * Only the actions in hubActions.ts can be sent; anything else is refused.
+ *
+ * A multiple publish (a comment with pictures) needs a fee for each resource
+ * and room for all of them under the unconfirmed limit. Its last resource is
+ * the one the write is about: when Hub answers that only some failed, the
+ * write counts as sent if the last one went, and says which didn't.
  */
 import { qortal } from '../qortal/client';
 import { getBalance, getFee } from '../data/accounts';
@@ -19,7 +24,12 @@ import { getJson, query } from '../data/core';
 import { getUnconfirmedBy, withCancelInviteTargets } from '../data/txs';
 import type { GroupTxType, TxRow } from '../data/types';
 import { errorMessage, isHubDecline, isHubTimeout } from '../utils/hubErrors';
-import { TX_TYPE_OF_ACTION, WRITE_ACTIONS, type HubRequest } from './hubActions';
+import {
+  resourceCount,
+  TX_TYPE_OF_ACTION,
+  WRITE_ACTIONS,
+  type HubRequest,
+} from './hubActions';
 
 export interface Signer {
   address: string;
@@ -27,7 +37,14 @@ export interface Signer {
 }
 
 export type WriteOutcome =
-  | { status: 'sent'; tx: TxRow | null; signature: string | null; recovered: boolean }
+  | {
+      status: 'sent';
+      tx: TxRow | null;
+      signature: string | null;
+      recovered: boolean;
+      /** A multiple publish: the identifiers of the resources Hub couldn't publish. */
+      unpublished?: string[];
+    }
   | { status: 'declined' }
   | { status: 'blocked'; reason: string }
   | { status: 'unknown'; message: string }
@@ -59,11 +76,15 @@ export function setLookupDelays(delays: number[]): void {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Balance and the unconfirmed limit, before Hub is asked anything. */
+/**
+ * Balance and the unconfirmed limit, before Hub is asked anything. `count`:
+ * how many transactions the write makes (a multiple publish's resources).
+ */
 export async function commonPrecheck(
   signer: Signer,
   txType: GroupTxType | 'ARBITRARY',
-  skipBalance = false
+  skipBalance = false,
+  count = 1
 ): Promise<string | null> {
   if (!signer.address || !signer.publicKey) return 'Sign in to Hub first.';
   if (!skipBalance) {
@@ -71,15 +92,42 @@ export async function commonPrecheck(
       getFee(txType),
       getBalance(signer.address, { force: true }),
     ]);
-    if (balance < fee.qort) {
-      return `This needs ${fee.qort} QORT for the fee and your confirmed balance is ${balance} QORT.`;
+    const needed = Math.round(fee.qort * count * 1e8) / 1e8;
+    if (balance < needed) {
+      return count > 1
+        ? `This needs ${needed} QORT for ${count} fees and your confirmed balance is ${balance} QORT.`
+        : `This needs ${fee.qort} QORT for the fee and your confirmed balance is ${balance} QORT.`;
     }
   }
   const unconfirmed = await getUnconfirmedBy(signer.publicKey);
-  if (unconfirmed.length >= MAX_UNCONFIRMED_PER_ACCOUNT) {
-    return `You already have ${unconfirmed.length} transactions waiting for a block. Core takes at most ${MAX_UNCONFIRMED_PER_ACCOUNT}; try again in a few minutes.`;
+  if (unconfirmed.length + count > MAX_UNCONFIRMED_PER_ACCOUNT) {
+    return unconfirmed.length >= MAX_UNCONFIRMED_PER_ACCOUNT || count === 1
+      ? `You already have ${unconfirmed.length} transactions waiting for a block. Core takes at most ${MAX_UNCONFIRMED_PER_ACCOUNT}; try again in a few minutes.`
+      : `This makes ${count} transactions and you already have ${unconfirmed.length} waiting for a block. Core takes at most ${MAX_UNCONFIRMED_PER_ACCOUNT}; try again in a few minutes.`;
   }
   return null;
+}
+
+/**
+ * Hub answers a multiple publish in which some resources failed with
+ * `{ message, error: { unsuccessfulPublishes: [{ identifier, reason }] } }`
+ * instead of throwing (get.ts publishMultipleQDNResources). The identifiers
+ * that failed, or null when the answer isn't that.
+ */
+function unsuccessfulPublishes(result: unknown): { identifiers: string[]; reason: string } | null {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return null;
+  const error = (result as { error?: unknown }).error;
+  const list =
+    error && typeof error === 'object'
+      ? (error as { unsuccessfulPublishes?: unknown }).unsuccessfulPublishes
+      : undefined;
+  if (!Array.isArray(list)) return null;
+  const items = list.filter((i): i is Record<string, unknown> => Boolean(i) && typeof i === 'object');
+  const reason = items.map((i) => i.reason).find((r): r is string => typeof r === 'string');
+  return {
+    identifiers: items.map((i) => i.identifier).filter((i): i is string => typeof i === 'string'),
+    reason: reason ?? '',
+  };
 }
 
 /** Signatures this session's writes already returned: a later lookup never takes them again. */
@@ -144,7 +192,12 @@ async function sendWrite(spec: WriteSpec): Promise<WriteOutcome> {
     if (action && !WRITE_ACTIONS.has(action))
       return { status: 'blocked', reason: `Unknown action ${action}` };
     const txType = action ? TX_TYPE_OF_ACTION[action] : 'GROUP_APPROVAL';
-    const common = await commonPrecheck(spec.signer, txType, spec.skipBalanceCheck);
+    const common = await commonPrecheck(
+      spec.signer,
+      txType,
+      spec.skipBalanceCheck,
+      probe ? resourceCount(probe) : 1
+    );
     if (common) return { status: 'blocked', reason: common };
     const own = spec.precheck ? await spec.precheck() : null;
     if (own) return { status: 'blocked', reason: own };
@@ -162,9 +215,31 @@ async function sendWrite(spec: WriteSpec): Promise<WriteOutcome> {
 
   spec.onStage?.('waitingForHub');
   try {
-    const result = await qortal<TxRow | string | null>(request);
+    const result = await qortal<TxRow | TxRow[] | string | null>(request);
+    const failed = unsuccessfulPublishes(result);
+    if (failed) {
+      const resources = (request.resources as Array<{ identifier?: unknown }> | undefined) ?? [];
+      const main = resources[resources.length - 1]?.identifier;
+      if (!failed.identifiers.length || failed.identifiers.includes(String(main)))
+        return {
+          status: 'failed',
+          message: failed.reason
+            ? `Hub could not publish it: ${failed.reason}`
+            : 'Hub could not publish it.',
+        };
+      spec.onStage?.('done');
+      return {
+        status: 'sent',
+        tx: null,
+        signature: null,
+        recovered: false,
+        unpublished: failed.identifiers,
+      };
+    }
     spec.onStage?.('done');
-    const tx = result && typeof result === 'object' ? (result as TxRow) : null;
+    // A multiple publish answers with each resource's transaction; the last is the write's.
+    const last = Array.isArray(result) ? result[result.length - 1] : result;
+    const tx = last && typeof last === 'object' ? (last as TxRow) : null;
     return { status: 'sent', tx, signature: tx?.signature ?? null, recovered: false };
   } catch (error) {
     if (isHubDecline(error)) return { status: 'declined' };

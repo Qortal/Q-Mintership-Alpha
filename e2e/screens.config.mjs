@@ -50,6 +50,17 @@ addReady(world);
 // rejected invite in History) and Minter Admins considering (with notes) on the cards.
 addRejections(world);
 addConsidering(world);
+// Avery Admin approved Uma Urgent's invite, then marked it as considering (earlier versions
+// offered Reconsidering): their card shows No longer reconsidering beside their approval.
+{
+  const urgent = world.pending.find((t) => t.invitee === ADDR.urgent);
+  world.records.push({
+    name: PEOPLE.admin.name,
+    identifier: `qmp-considering-${urgent.signature.slice(0, 40)}`,
+    created: NOW - 3_600_000,
+    body: { v: 1, pendingSignature: urgent.signature, note: 'Looking at their node again.' },
+  });
+}
 // The community's Yes and No (people who aren't Minter Admins) on Wren's and bob's nominations.
 addCommunityVotes(world);
 // And on Kai's removal, Ben's ban and Pia's request to become a Minter Admin.
@@ -96,6 +107,47 @@ let PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAQklEQVR42u3OMQEAAAgDINc/9Mzg14MGLUmHCgUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFbzwB2GwADvYAAAAASUVORK5CYII=',
   'base64'
 );
+
+/** Comments' pictures, drawn in setup(): a node's status, a home server, a week's uptime. */
+const PICTURES = { status: PNG, server: PNG, uptime: PNG };
+async function draw(browser, width, height, html) {
+  const gen = await browser.newPage({ viewport: { width, height } });
+  await gen.setContent(`<body style="margin:0">${html}</body>`);
+  const png = await gen.screenshot({ clip: { x: 0, y: 0, width, height } });
+  await gen.close();
+  return png;
+}
+const bars = (heights, colour) =>
+  heights
+    .map(
+      (h) =>
+        `<div style="flex:1;height:${h}%;border-radius:6px 6px 0 0;background:${h ? colour : 'transparent'}"></div>`
+    )
+    .join('');
+const STATUS_PICTURE = `<div style="width:1200px;height:800px;box-sizing:border-box;padding:56px 64px;background:linear-gradient(160deg,#0f2027,#203a43 55%,#2c5364);font:28px/1.6 monospace;color:#d8f3ee">
+  <div style="font:600 44px/1.2 sans-serif;color:#fff;margin-bottom:28px">Node status</div>
+  <div>Synchronised · height 2,834,412</div>
+  <div>Minting: yes · 32 peers · online 184 days</div>
+  <div style="margin-top:48px;height:330px;display:flex;align-items:flex-end;gap:12px;border-bottom:2px solid #73d0c3">${bars([62, 70, 66, 74, 80, 77, 83, 88, 85, 90, 92, 89, 94, 96, 93, 97], '#73d0c3')}</div>
+  <div style="margin-top:12px;font-size:22px;color:#9fc9c2">Blocks minted, last 16 weeks</div>
+</div>`;
+const SERVER_PICTURE = `<div style="width:1200px;height:800px;position:relative;overflow:hidden;background:radial-gradient(circle at 30% 20%,#f6d9a8,#c98b5a 45%,#5b3b2e)">
+  <div style="position:absolute;left:0;right:0;bottom:0;height:230px;background:linear-gradient(#6e4a36,#3d281e)"></div>
+  <div style="position:absolute;left:430px;bottom:190px;width:340px;height:420px;border-radius:18px;background:linear-gradient(#2b2f36,#16181c);box-shadow:0 30px 60px rgba(0,0,0,.45)">
+    ${[0, 1, 2, 3]
+      .map(
+        (i) =>
+          `<div style="position:absolute;left:30px;right:30px;top:${40 + i * 90}px;height:60px;border-radius:8px;background:#30353d"><div style="position:absolute;right:22px;top:24px;width:12px;height:12px;border-radius:50%;background:${i === 0 ? '#5df28f' : '#84aff0'};box-shadow:0 0 14px ${i === 0 ? '#5df28f' : '#84aff0'}"></div></div>`
+      )
+      .join('')}
+  </div>
+</div>`;
+const UPTIME_PICTURE = `<div style="width:800px;height:1000px;box-sizing:border-box;padding:56px 52px;background:#f7f8fa;font:26px/1.5 sans-serif;color:#1d2430">
+  <div style="font-weight:600;font-size:40px;margin-bottom:8px">Uptime, last week</div>
+  <div style="color:#5a6475">Hours online each day</div>
+  <div style="margin-top:56px;height:560px;display:flex;align-items:flex-end;gap:22px;border-bottom:2px solid #c5ccd6">${bars([100, 100, 96, 0, 0, 100, 98], '#5a8de6')}</div>
+  <div style="display:flex;gap:22px;margin-top:14px;color:#5a6475">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<div style="flex:1;text-align:center">${d}</div>`).join('')}</div>
+</div>`;
 
 /** In-page answers: the persona comes from `?as=` (the check appends `?theme=` after it). */
 const qortal = () => `
@@ -330,6 +382,52 @@ const comments = (toggle, text) => async (page) => {
   await page.waitForTimeout(300);
 };
 const WREN_COMMENTS = /^Comments \(\d+\): the nomination of Wren Waiting$/;
+/** Wait until every picture in `within` (a locator) has loaded and faded in, centred on screen. */
+const picturesIn = async (page, within) => {
+  await within.waitFor({ timeout: 8000 });
+  await within.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await within.evaluate(
+    (el) =>
+      new Promise((resolve, reject) => {
+        const until = Date.now() + 8000;
+        const check = () => {
+          const imgs = [...el.querySelectorAll('img')];
+          if (imgs.length && imgs.every((i) => i.complete && i.naturalWidth > 0)) resolve();
+          else if (Date.now() > until) reject(new Error('pictures never loaded'));
+          else setTimeout(check, 100);
+        };
+        check();
+      })
+  );
+  await page.waitForTimeout(400);
+};
+/** Wren's answer's first picture full screen, zoomed in `steps` times. */
+const pictureViewer = (steps) => async (page) => {
+  await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
+  await picturesIn(page, page.getByRole('group', { name: '2 images' }).first());
+  await page.getByRole('button', { name: 'Open image 1 of 2 in full screen' }).first().click();
+  const viewer = page.getByRole('dialog', { name: /^Image 1 of 2 in / });
+  await picturesIn(page, viewer);
+  for (let i = 0; i < steps; i++) await viewer.getByRole('button', { name: 'Zoom in' }).click();
+  // Off the toolbar, so its tooltips close.
+  await page.mouse.move(10, (page.viewportSize()?.height ?? 600) - 10);
+  await page.waitForTimeout(700);
+};
+/** Two pictures added to a new comment, made ready by the browser itself. */
+const addPictures = async (page) => {
+  await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles([
+      { name: 'node-status.png', mimeType: 'image/png', buffer: PICTURES.status },
+      { name: 'home-server.png', mimeType: 'image/png', buffer: PICTURES.server },
+    ]);
+  await picturesIn(page, page.getByRole('list', { name: 'Images in this comment' }).first());
+  await page
+    .getByRole('textbox', { name: 'Write a comment' })
+    .fill('My node after the move: still minting.');
+};
 
 /**
  * Propose wherever it is (the header's button, or the floating one on phones),
@@ -424,6 +522,11 @@ export default {
     );
     PNG = await gen.screenshot({ clip: { x: 0, y: 0, width: 64, height: 64 } });
     await gen.close();
+    PICTURES.status = await draw(browser, 1200, 800, STATUS_PICTURE);
+    PICTURES.server = await draw(browser, 1200, 800, SERVER_PICTURE);
+    PICTURES.uptime = await draw(browser, 800, 1000, UPTIME_PICTURE);
+    // The Minter Admin's picture is served encrypted, as the world's other private records.
+    for (const image of world.privateImages ?? []) image.data64 = PICTURES.uptime.toString('base64');
   },
 
   // The page's clock starts at the world's NOW (as the unit tests do), so
@@ -466,6 +569,12 @@ export default {
   qortal,
 
   async route(route, url) {
+    // Comments' pictures (e2e/world.mjs addComments): Wren's answer has two.
+    if (url.pathname.startsWith('/arbitrary/IMAGE/') && url.pathname.includes('/qmp-image-')) {
+      const picture = url.pathname.endsWith('-b02') ? PICTURES.server : PICTURES.status;
+      await route.fulfill({ status: 200, contentType: 'image/png', body: picture });
+      return true;
+    }
     if (url.pathname.includes('/THUMBNAIL/') || url.pathname.startsWith('/arbitrary/IMAGE/')) {
       await route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
       return true;
@@ -523,7 +632,7 @@ export default {
         await page.waitForTimeout(400);
       },
     },
-    // MINTER's members (Remove a member, Ban an account, Make a Minter Admin): a dropdown while
+    // MINTER's members (Kick a member, Ban an account, Make a Minter Admin): a dropdown while
     // typing, not a list (Simon, 2026-10-18); then one picked with its reason; a ban's length.
     {
       key: 'propose-remove-member',
@@ -704,6 +813,13 @@ export default {
       path: '/decisions?as=admin',
       overlay: true,
       after: open('Considering: Add to MINTER, bob+builder', 'Mark as considering'),
+    },
+    // Taking back a Considering from after an approval: the approval still counts.
+    {
+      key: 'decisions-reconsidering',
+      path: '/decisions?as=admin',
+      overlay: true,
+      after: open('No longer reconsidering: Add to MINTER, Uma Urgent', 'No longer reconsidering'),
     },
     // Propose cancelling all (Cancel an approved invite): two Hub steps for each older one.
     {
@@ -1005,6 +1121,51 @@ export default {
         await page.waitForTimeout(400);
       },
     },
+    // Pictures in a comment: Wren's answer has two, side by side under its text.
+    {
+      key: 'comments-images',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
+      after: async (page) => {
+        await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
+        await picturesIn(page, page.getByRole('group', { name: '2 images' }).first());
+      },
+    },
+    // One of them full screen, then zoomed in twice.
+    {
+      key: 'comments-image-viewer',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
+      overlay: true,
+      after: pictureViewer(0),
+    },
+    {
+      key: 'comments-image-zoom',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
+      overlay: true,
+      after: pictureViewer(2),
+    },
+    // Adding pictures to a comment, then what Post says it publishes.
+    {
+      key: 'comments-post-images',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
+      after: async (page) => {
+        await addPictures(page);
+        await page
+          .getByRole('textbox', { name: 'Write a comment' })
+          .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(300);
+      },
+    },
+    {
+      key: 'comments-post-images-dialog',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
+      overlay: true,
+      after: async (page) => {
+        await addPictures(page);
+        await page.getByRole('button', { name: 'Post', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Post your comment' });
+        await picturesIn(page, dialog);
+      },
+    },
     // A decision's comments include its nomination's from before the first signature.
     {
       key: 'decisions-comments',
@@ -1304,7 +1465,7 @@ export default {
       after: withPolls(async (page) => {
         await settle(page);
         // The note is read once its card nears the screen: bring the card there first.
-        const card = page.getByRole('article', { name: /^Remove from MINTER, Kai Target/ }).first();
+        const card = page.getByRole('article', { name: /^Kick, Kai Target/ }).first();
         await card.waitFor({ timeout: 8000 });
         await card.evaluate((el) => el.scrollIntoView({ block: 'start' }));
         await card.getByText('For the Minter Admins only').waitFor({ timeout: 8000 });
@@ -1333,6 +1494,21 @@ export default {
         await group.getByRole('radio', { name: /Minter Admins only/ }).check();
         await group.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await page.waitForTimeout(400);
+      }),
+    },
+    // A Minter Admins' comment with a picture, decrypted by Hub (IMAGE_PRIVATE).
+    {
+      key: 'decisions-admin-image',
+      path: '/decisions?as=admin',
+      after: withPolls(async (page) => {
+        await settle(page);
+        await page
+          .getByRole('button', { name: /^Comments \(\d+\): Add to MINTER, bob\+builder/ })
+          .first()
+          .click({ timeout: 8000 });
+        const picture = page.getByRole('button', { name: 'Open the image in full screen' });
+        await picture.first().waitFor({ timeout: 8000 });
+        await picturesIn(page, picture.first());
       }),
     },
     {
@@ -2050,7 +2226,7 @@ function withPolls(then, pathname) {
       );
     }
     await page.route(
-      /\/(arbitrary\/resources\/searchsimple|arbitrary\/DOCUMENT_PRIVATE\/|addresses\/publickey\/)/,
+      /\/(arbitrary\/resources\/searchsimple|arbitrary\/(DOCUMENT|IMAGE)_PRIVATE\/|addresses\/publickey\/)/,
       async (route) => {
         const url = new URL(route.request().url());
         const answer = answerAdminPolls(world, url.pathname, url.searchParams);

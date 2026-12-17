@@ -60,7 +60,7 @@ export function PickedSummary({
   /** Cancel an approved invite: when it was approved, if in the last 30 days. */
   recentInvite: number | null;
   onChange: () => void;
-  /** A Minter Admin can't be removed or banned directly: Propose removing their admin role. */
+  /** A Minter Admin can't be kicked or banned directly: Propose removing their admin role. */
   onSwitch: () => void;
   /** The card, which takes focus once someone is picked. */
   cardRef?: Ref<HTMLDivElement>;
@@ -166,7 +166,7 @@ function CheckResult({
     <Alert severity="info" role="note">
       <Typography variant="body2">
         This is a Minter Admin. Core doesn’t let admins be{' '}
-        {kind === 'ban' ? 'banned' : 'removed from MINTER'} directly: propose removing their admin
+        {kind === 'ban' ? 'banned' : 'kicked from MINTER'} directly: propose removing their admin
         role first. Once that is approved, you can propose this.
       </Typography>
       <Button variant="outlined" onClick={onSwitch} sx={{ mt: 1, minHeight: 44 }}>

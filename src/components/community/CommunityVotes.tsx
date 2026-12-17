@@ -1,5 +1,5 @@
 /**
- * The community's Yes and No on a nomination, or on a proposal to remove a
+ * The community's Yes and No on a nomination, or on a proposal to kick a
  * member, ban an account or make a Minter Admin (advisory votes from people
  * who aren't Minter Admins), as the cards show them:
  *

@@ -6,19 +6,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
-import { HubThemeProvider } from '../../hub-theme';
+import { alpha } from '@mui/material/styles';
+import { HubThemeProvider, createAppTheme, readHostMode, readStoredUiTheme } from '../../hub-theme';
 import { THEME_STORAGE_KEY, themeConfig } from '../../theme/qplus-theme';
 import { renderPage } from '../../test/render';
 import { fetchCalls } from '../../test/setup';
 import { ADDR, TIP, addOtherPending, type InstalledWorld } from '../../test/world';
 import { invalidate } from '../../data/query';
-import { addDecidedSignatures } from '../../../e2e/world.mjs';
+import { addDecidedSignatures, addDecline } from '../../../e2e/world.mjs';
 import DecisionPage from './DecisionPage';
 import DecisionsPage from './DecisionsPage';
+import { sectionAccent, type SectionAccent } from './sectionAccents';
 
 afterEach(() => vi.useRealTimers());
 
 const T = { timeout: 4000 };
+/** How a card keeps a title the page's header already says: for screen readers only. */
+const SCREEN_READERS_ONLY = { position: 'absolute', width: '1px', height: '1px' };
 
 type World = InstalledWorld['world'];
 
@@ -43,15 +47,19 @@ const pendingOf = (type: string) => (world: World) =>
 describe('A decision’s own page: still waiting', () => {
   it('shows the queue’s card with Sign to a Minter Admin, and a link to copy', async () => {
     await open('admin', pendingOf('GROUP_KICK'));
-    const card = await screen.findByRole('article', { name: 'Remove from MINTER, Kai Target' }, T);
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
     expect(within(card).getByText('Not minting for 6 months')).toBeVisible();
-    expect(
-      within(card).getByRole('button', { name: /^Approve: Remove from MINTER/ })
-    ).toBeVisible();
+    expect(within(card).getByRole('button', { name: /^Approve: Kick/ })).toBeVisible();
     // The header copies the link; the card on its own page doesn't repeat it.
     expect(screen.getByRole('button', { name: 'Copy a link to this decision' })).toBeVisible();
     expect(within(card).queryByRole('button', { name: /^Copy link/ })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Decision' })).toBeInTheDocument();
+    // The header names it, so the card doesn't again; it keeps its phase.
+    expect(await screen.findByText('Kick: Kai Target', {}, T)).toBeVisible();
+    expect(within(card).getByRole('heading', { level: 3, name: 'Kick' })).toHaveStyle(
+      SCREEN_READERS_ONLY
+    );
+    expect(within(card).getByText('Collecting approvals')).toBeVisible();
     expect(screen.getByRole('link', { name: 'All decisions' })).toHaveAttribute(
       'href',
       '/decisions'
@@ -61,16 +69,14 @@ describe('A decision’s own page: still waiting', () => {
   it('offers what the queue offers a Minter Admin: Reject and Considering, each with its dialog', async () => {
     const user = (await import('@testing-library/user-event')).default.setup();
     await open('admin', pendingOf('GROUP_KICK'));
-    const card = await screen.findByRole('article', { name: 'Remove from MINTER, Kai Target' }, T);
-    await user.click(within(card).getByRole('button', { name: /^Reject: Remove from MINTER/ }));
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
+    await user.click(within(card).getByRole('button', { name: /^Reject: Kick/ }));
     const reject = await screen.findByRole('dialog', {}, T);
     expect(reject).toHaveTextContent(/rejection/i);
     await user.click(within(reject).getByRole('button', { name: 'Not now' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // Considering, as on the queue's card.
-    await user.click(
-      await within(card).findByRole('button', { name: /^Considering: Remove from MINTER/ }, T)
-    );
+    await user.click(await within(card).findByRole('button', { name: /^Considering: Kick/ }, T));
     expect(await screen.findByRole('dialog', { name: 'Mark as considering' }, T)).toBeVisible();
   });
 
@@ -84,7 +90,7 @@ describe('A decision’s own page: still waiting', () => {
         body: { v: 1, pendingSignature: kick.signature },
       });
     });
-    const card = await screen.findByRole('article', { name: 'Remove from MINTER, Kai Target' }, T);
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
     expect(
       await within(card).findByRole('button', { name: /^No longer considering: / }, T)
     ).toBeVisible();
@@ -92,7 +98,7 @@ describe('A decision’s own page: still waiting', () => {
 
   it('says how it ended when it is decided while open, and keeps focus on the page', async () => {
     const { world } = await open('admin', pendingOf('GROUP_KICK'));
-    const card = await screen.findByRole('article', { name: 'Remove from MINTER, Kai Target' }, T);
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
     act(() => card.focus());
     expect(card).toHaveFocus();
     // Core approves it: the queue no longer lists it, and its transaction says so.
@@ -113,15 +119,16 @@ describe('A decision’s own page: still waiting', () => {
         ).toBe(true),
       T
     );
-    expect(screen.getByRole('heading', { name: 'Decided' })).toHaveFocus();
+    // Its section is still named after it, now over how it ended.
+    expect(screen.getByRole('heading', { level: 2, name: 'Kick' })).toHaveFocus();
     expect(screen.queryByText(/doesn’t list it yet/)).toBeNull();
   });
 
   it('keeps an open dialog through the swap when it is decided meanwhile', async () => {
     const user = (await import('@testing-library/user-event')).default.setup();
     const { world } = await open('admin', pendingOf('GROUP_KICK'));
-    const card = await screen.findByRole('article', { name: 'Remove from MINTER, Kai Target' }, T);
-    await user.click(within(card).getByRole('button', { name: /^Reject: Remove from MINTER/ }));
+    const card = await screen.findByRole('article', { name: 'Kick, Kai Target' }, T);
+    await user.click(within(card).getByRole('button', { name: /^Reject: Kick/ }));
     const dialog = await screen.findByRole('dialog', {}, T);
     const at = world.pending.findIndex((t: { type: string }) => t.type === 'GROUP_KICK');
     const [kick] = world.pending.splice(at, 1);
@@ -203,6 +210,11 @@ describe('A decision’s own page: decided', () => {
     await open('learner', (world) => addDecidedSignatures(world));
     const card = await screen.findByRole('article', { name: 'Add to MINTER, Nora Nominator' }, T);
     expect(within(card).getByText('Approved', { selector: '.MuiChip-label' })).toBeVisible();
+    // The header names it, so the card doesn't again.
+    expect(screen.getByText('Add to MINTER: Nora Nominator')).toBeVisible();
+    expect(within(card).getByRole('heading', { level: 3, name: 'Add to MINTER' })).toHaveStyle(
+      SCREEN_READERS_ONLY
+    );
     expect(
       within(card).getByText('Enough Minter Admins approved, and Core applied it.')
     ).toBeVisible();
@@ -272,7 +284,7 @@ describe('A decision’s own page: decided', () => {
       'learner',
       (world) => world.decided.find((t: { type: string }) => t.type === 'GROUP_KICK').signature
     );
-    const card = await screen.findByRole('article', { name: /^Remove from MINTER, Kit Kicked/ }, T);
+    const card = await screen.findByRole('article', { name: /^Kick, Kit Kicked/ }, T);
     expect(within(card).getByText('Kicked by Minter Admins')).toBeVisible();
     expect(within(card).getByText('Approved', { selector: '.MuiChip-label' })).toBeVisible();
     // The person concerned, their Minter Profile; no nominator to compare on a removal.
@@ -281,6 +293,106 @@ describe('A decision’s own page: decided', () => {
       `/explorer/account/${ADDR.kicked}/mintership`
     );
     expect(screen.queryByRole('link', { name: 'Compare nominee and nominator' })).toBeNull();
+  });
+});
+
+// Simon, 2026-12-16: a shared link shows what it is, "the red Kick background, just like it shows
+// in decisions, and for other options too", named after it ("it should say Kick"), with every
+// kind's title right ("make sure other titles will be correct as well").
+describe('A decision’s own page: named and coloured by its kind', () => {
+  const declineOf = (ended: boolean) => (world: World) => {
+    const decline = addDecline(world);
+    return ended ? decline.declined.kick : decline.waiting.signature;
+  };
+  const stepDown = (world: World) => {
+    const remove = world.pending.find((t: { type: string }) => t.type === 'REMOVE_GROUP_ADMIN');
+    remove.creatorAddress = remove.admin;
+    return remove.signature as string;
+  };
+  const decidedOf = (type: string) => (world: World) =>
+    world.decided.find((t: { type: string }) => t.type === type).signature as string;
+  const KINDS: Array<[string, string, (world: World) => string, SectionAccent, string]> = [
+    ['a kick', 'Kick', pendingOf('GROUP_KICK'), 'kick', 'PersonRemoveOutlinedIcon'],
+    ['a ban', 'Ban', pendingOf('GROUP_BAN'), 'ban', 'BlockOutlinedIcon'],
+    [
+      'an invite',
+      'Add to MINTER',
+      pendingOf('GROUP_INVITE'),
+      'invite',
+      'PersonAddAlt1OutlinedIcon',
+    ],
+    ['a decline', 'Decline a join request', declineOf(false), 'decline', 'PersonOffOutlinedIcon'],
+    [
+      'a lifted ban',
+      'Lift a ban',
+      pendingOf('CANCEL_GROUP_BAN'),
+      'liftBan',
+      'LockOpenOutlinedIcon',
+    ],
+    [
+      'a cancelled invite',
+      'Cancel an approved invite',
+      pendingOf('CANCEL_GROUP_INVITE'),
+      'cancelInvite',
+      'CancelOutlinedIcon',
+    ],
+    [
+      'an admin’s own addition',
+      'Become a Minter Admin',
+      pendingOf('ADD_GROUP_ADMIN'),
+      'admins',
+      'AdminPanelSettingsOutlinedIcon',
+    ],
+    [
+      'an admin removal',
+      'Remove a Minter Admin',
+      pendingOf('REMOVE_GROUP_ADMIN'),
+      'admins',
+      'AdminPanelSettingsOutlinedIcon',
+    ],
+    [
+      'a step down',
+      'Step down as Minter Admin',
+      stepDown,
+      'admins',
+      'AdminPanelSettingsOutlinedIcon',
+    ],
+    [
+      'a decided invite',
+      'Add to MINTER',
+      addDecidedSignatures,
+      'invite',
+      'PersonAddAlt1OutlinedIcon',
+    ],
+    ['a decided kick', 'Kick', decidedOf('GROUP_KICK'), 'kick', 'PersonRemoveOutlinedIcon'],
+    ['a decided ban', 'Ban', decidedOf('GROUP_BAN'), 'ban', 'BlockOutlinedIcon'],
+    [
+      'a decided decline',
+      'Decline a join request',
+      declineOf(true),
+      'decline',
+      'PersonOffOutlinedIcon',
+    ],
+    [
+      'an unusual route',
+      'Become a Minter Admin',
+      (world) => world.unusual.signature as string,
+      'admins',
+      'AdminPanelSettingsOutlinedIcon',
+    ],
+  ];
+  it.each(KINDS)('names %s’s section, in its colour and icon', async (...kind) => {
+    const [, title, pick, key, icon] = kind;
+    await open('admin', pick);
+    const section = await screen.findByRole('region', { name: title }, T);
+    // The same title as the page's header ("Kick: Kai Target"), and as Decisions' By type.
+    expect(screen.getByText(new RegExp(`^${title}: `))).toBeVisible();
+    const theme = createAppTheme(readStoredUiTheme(THEME_STORAGE_KEY), readHostMode(), themeConfig);
+    expect(getComputedStyle(section).borderLeftColor).toBe(alpha(sectionAccent(theme, key), 0.6));
+    const header = section.firstElementChild as HTMLElement;
+    expect(within(header).getByTestId(icon)).toBeInTheDocument();
+    // Waiting or ended, the card says which.
+    expect(screen.queryByText(/^(Not decided yet|Decided)$/)).toBeNull();
   });
 });
 
@@ -301,6 +413,10 @@ describe('A decision’s own page: links that aren’t a MINTER decision', () =>
     const first = await open('admin', pick);
     expect(await screen.findByText('Unusual approval route.', {}, T)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
+    // Named by the header only; the card's title is for screen readers.
+    expect(screen.getByRole('heading', { level: 3, name: 'Become a Minter Admin' })).toHaveStyle(
+      SCREEN_READERS_ONLY
+    );
     first.unmount();
     await open('learner', pick);
     expect(

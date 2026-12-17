@@ -222,7 +222,7 @@ describe('guards re-read the chain before a write', () => {
     const admin = signerFor('admin');
     expect(await guardDecline(admin, fakeAddress('jr-1'))).toBeNull();
     expect(await guardDecline(admin, ADDR.learner)).toBe(
-      'Already in MINTER, so there’s no join request to decline. To remove them, use Remove a member.'
+      'Already in MINTER, so there’s no join request to decline. To kick them, use Kick a member.'
     );
     expect(await guardDecline(admin, ADDR.demote)).toMatch(/Minter Admin, in MINTER already/);
     expect(await guardDecline(admin, NULL_OWNER)).toMatch(/Minter Admin, in MINTER already/);
@@ -784,7 +784,7 @@ describe('proposeAndSign: a proposal and the proposer’s own signature', () => 
     expect(result.proposal).toEqual({
       status: 'blocked',
       reason:
-        'Already in MINTER, so there’s no join request to decline. To remove them, use Remove a member.',
+        'Already in MINTER, so there’s no join request to decline. To kick them, use Kick a member.',
     });
     expect(qortalCallsFor('KICK_FROM_GROUP')).toHaveLength(0);
   });

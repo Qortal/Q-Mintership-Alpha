@@ -220,7 +220,8 @@ export function NominationsPanel({
                 <NominationCard
                   nomination={n}
                   now={data.decisions.now}
-                  compact
+                  // The whole reason, as on a decision card (Simon, 2026-12-14).
+                  hideNotes
                   comments
                   actions={
                     <CardActions

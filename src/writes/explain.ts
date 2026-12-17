@@ -83,6 +83,10 @@ export const HUB_DIALOGS: Record<string, HubDialogText> = {
     hubAsks: 'Hub asks you to publish a small record to QDN under your name.',
     check: ['The service is JSON.', 'The identifier starts with qmp-.', 'The fee.'],
   },
+  PUBLISH_MULTIPLE_QDN_RESOURCES: {
+    hubAsks: 'Hub asks you to publish several files to QDN under your name, in one go.',
+    check: ['Each file’s service and identifier.', 'The fee, once for each file.'],
+  },
 };
 
 /**

@@ -10,6 +10,9 @@
  *
  * `postComment` posts one comment from anywhere in the app: a key
  * (data/commentRecords.ts: a decision's or a nominee's) and the text.
+ *
+ * A comment with new pictures goes as one PUBLISH_MULTIPLE_QDN_RESOURCES:
+ * the pictures, then the comment, a fee each (writes/commentImages.ts).
  */
 import { getNameOwner } from '../data/accounts';
 import {
@@ -24,7 +27,8 @@ import {
 import { getAdmins } from '../data/group';
 import { replyDescriptionFor } from '../data/replyMarkers';
 import { addOptimisticComment, addOptimisticHide } from '../state/comments';
-import { publishCommentRequest } from './hubActions';
+import { publishCommentRequest, publishCommentWithImagesRequest } from './hubActions';
+import { nameImages, rememberPreviews, type ImageInput, type NamedImages } from './commentImages';
 import { runWrite, type Signer, type WriteOutcome, type WriteStage } from './runner';
 
 /** A signed-in account and the registered name it publishes under. */
@@ -83,17 +87,26 @@ async function publish(
   record: CommentRecord,
   key: string,
   onStage?: (stage: WriteStage) => void,
-  description?: string
+  description?: string,
+  named?: NamedImages
 ): Promise<CommentWrite> {
   const outcome = await runWrite({
-    request: publishCommentRequest(name, identifier, record, description),
+    request: publishCommentWithImagesRequest(
+      name,
+      identifier,
+      record,
+      named?.uploads ?? [],
+      description
+    ),
     signer,
     precheck: () => guardCommentName(signer, name),
     match: (tx) => tx.type === 'ARBITRARY' && tx.identifier === identifier,
     onStage,
   });
-  if (outcome.status === 'sent')
+  if (outcome.status === 'sent') {
+    if (named) rememberPreviews(named, outcome);
     addOptimisticComment({ ref: commentRef(name, identifier), name, identifier, key, record });
+  }
   return { outcome, identifier };
 }
 
@@ -104,33 +117,58 @@ async function publish(
  */
 export async function postComment(
   author: CommentAuthor,
-  input: { key: string; text: string; replyTo?: string | null; replyToName?: string | null },
+  input: {
+    key: string;
+    text: string;
+    replyTo?: string | null;
+    replyToName?: string | null;
+    images?: readonly ImageInput[];
+  },
   onStage?: (stage: WriteStage) => void
 ): Promise<CommentWrite> {
   let identifier: string;
   let record: CommentRecord;
+  let named: NamedImages;
   try {
-    record = buildComment({ key: input.key, text: input.text, replyTo: input.replyTo });
     identifier = newCommentIdentifier(input.key);
+    named = nameImages(identifier, input.images);
+    record = buildComment({
+      key: input.key,
+      text: input.text,
+      replyTo: input.replyTo,
+      images: named.images,
+    });
   } catch (error) {
     return blocked(error);
   }
   const description = input.replyTo
     ? replyDescriptionFor(author.name, input.replyToName)
     : undefined;
-  return publish(author, author.name, identifier, record, input.key, onStage, description);
+  return publish(author, author.name, identifier, record, input.key, onStage, description, named);
 }
 
-/** Replace a comment's text (the same identifier, marked edited). */
+/**
+ * Replace a comment's text and pictures (the same identifier, marked
+ * edited): `images` is the whole new list, the kept ones and the added ones.
+ */
 export async function editComment(
   signer: Signer,
   comment: CommentTargetRef,
   text: string,
-  onStage?: (stage: WriteStage) => void
+  onStage?: (stage: WriteStage) => void,
+  images: readonly ImageInput[] = []
 ): Promise<CommentWrite> {
   let record: CommentRecord;
+  let named: NamedImages;
   try {
-    record = buildComment({ key: comment.key, text, replyTo: comment.replyTo, edited: true });
+    named = nameImages(comment.identifier, images);
+    record = buildComment({
+      key: comment.key,
+      text,
+      replyTo: comment.replyTo,
+      edited: true,
+      images: named.images,
+    });
   } catch (error) {
     return blocked(error);
   }
@@ -145,7 +183,8 @@ export async function editComment(
     record,
     comment.key,
     onStage,
-    description
+    description,
+    named
   );
 }
 

@@ -19,7 +19,17 @@
  * comments to stay … maybe the old comments can be expendable then for
  * preview").
  */
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   Box,
@@ -58,6 +68,7 @@ import { openQortalLink } from '../../utils/links';
 import { deleteComment, editComment, postComment, setCommentHidden } from '../../writes/comments';
 import { deleteAdminComment, editAdminComment, postAdminComment } from '../../writes/adminNotes';
 import type { WriteStage } from '../../writes/runner';
+import type { ImageInput } from '../../writes/commentImages';
 import { focusElement } from '../../utils/focus';
 import { ErrorState, ListSkeleton, TruncatedNote } from '../common/states';
 import { ExpandChevron } from '../common/ExpandChevron';
@@ -69,6 +80,8 @@ import {
   type PublishMode,
 } from './CommentDialogs';
 import { CommentReplies, ReplyComposerBox } from './CommentReplies';
+import { AddImageButton, ComposerImages, type ImageOwner } from './ComposerImages';
+import { draftImagesProblem, useDraftImages, type DraftImages } from './useDraftImages';
 import { CommentItem, type CommentViewer } from './CommentItem';
 import { commentOfState, goToComment } from './commentLinkState';
 import type { AnswerBadges } from './answerBadges';
@@ -84,6 +97,8 @@ type Dialog =
       kind: 'publish';
       mode: PublishMode;
       text: string;
+      /** Its pictures, in order: the ones an edit keeps and the new ones. */
+      images: ImageInput[];
       about: CommentView | null;
       audience: CommentAudience;
     }
@@ -242,6 +257,9 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
 
   const [draft, setDraft] = useState('');
   const [draftError, setDraftError] = useState<string | null>(null);
+  // The pictures of the comment being written, and of the reply or edit open under one.
+  const draftImages = useDraftImages();
+  const inlineImages = useDraftImages();
   const [draftAudience, setDraftAudience] = useState<CommentAudience>('public');
   // Only a Minter Admin picks; everyone else writes in public.
   const audienceOf = (picked: CommentAudience): CommentAudience =>
@@ -263,13 +281,16 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
   // False when the text can't go: the field then takes focus, and its description says why.
   const submitDraft = (event: FormEvent) => {
     event.preventDefault();
-    const problems = commentTextProblems(draft);
-    setDraftError(problems[0] ?? null);
-    if (problems.length) return false;
+    const problem =
+      commentTextProblems(draft, draftImages.count)[0] ?? draftImagesProblem(draftImages);
+    const images = draftImages.inputs();
+    setDraftError(problem ?? null);
+    if (problem || !images) return false;
     openDialog({
       kind: 'publish',
       mode: 'post',
       text: draft,
+      images,
       about: null,
       audience: audienceOf(draftAudience),
     });
@@ -278,9 +299,11 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
   const submitInline = (event: FormEvent) => {
     event.preventDefault();
     if (!inline) return true;
-    const problems = commentTextProblems(inline.text);
-    if (problems.length) {
-      setInline({ ...inline, error: problems[0] });
+    const problem =
+      commentTextProblems(inline.text, inlineImages.count)[0] ?? draftImagesProblem(inlineImages);
+    const images = inlineImages.inputs();
+    if (problem || !images) {
+      setInline({ ...inline, error: problem ?? null });
       return false;
     }
     setInline({ ...inline, error: null });
@@ -288,6 +311,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
       kind: 'publish',
       mode: inline.mode,
       text: inline.text,
+      images,
       about: inline.comment,
       // An edit keeps its comment's kind.
       audience:
@@ -304,6 +328,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     if (inline)
       document.querySelector<HTMLElement>(`[data-comment="${inline.comment.identifier}"]`)?.focus();
     setInline(null);
+    inlineImages.reset();
   };
 
   const publish = (onStage: (stage: WriteStage) => void) => {
@@ -337,9 +362,9 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
             },
             identifier: '',
           });
-        return editAdminComment(adminWriter, ref, dialog.text, onStage);
+        return editAdminComment(adminWriter, ref, dialog.text, onStage, dialog.images);
       }
-      return editComment(signer, ref, dialog.text, onStage);
+      return editComment(signer, ref, dialog.text, onStage, dialog.images);
     }
     if (dialog.audience === 'admins' && adminWriter)
       return postAdminComment(
@@ -347,6 +372,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
         {
           key: target.postKey,
           text: dialog.text,
+          images: dialog.images,
           replyTo: dialog.mode === 'reply' ? dialog.about?.identifier : null,
           // Its author hears of it only when it answers another comment for the Minter Admins.
           replyToName:
@@ -367,6 +393,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
       {
         key: target.postKey,
         text: dialog.text,
+        images: dialog.images,
         replyTo: dialog.mode === 'reply' ? dialog.about?.identifier : null,
         replyToName: dialog.mode === 'reply' ? dialog.about?.name : null,
       },
@@ -380,7 +407,8 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     about ? document.querySelector<HTMLElement>(`[data-comment="${about.identifier}"]`) : null;
 
   // A reply to one for the Minter Admins is one too; otherwise a Minter Admin picks.
-  const startReply = (c: CommentView, thread: string) =>
+  const startReply = (c: CommentView, thread: string) => {
+    inlineImages.reset();
     setInline({
       mode: 'reply',
       comment: c,
@@ -389,9 +417,12 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
       error: null,
       audience: c.adminOnly ? 'admins' : 'public',
     });
+  };
   const itemHandlers = {
     answers,
-    onEdit: (c: CommentView) =>
+    onEdit: (c: CommentView) => {
+      // An edit starts with the comment's own pictures.
+      inlineImages.reset(c.images ?? []);
       setInline({
         mode: 'edit',
         comment: c,
@@ -399,7 +430,8 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
         text: c.text,
         error: null,
         audience: c.adminOnly ? 'admins' : 'public',
-      }),
+      });
+    },
     onDelete: (c: CommentView) => openDialog({ kind: 'delete', comment: c }),
     onHide: (c: CommentView, hide: boolean) => openDialog({ kind: 'hide', comment: c, hide }),
     onMute: (name: string, mute: boolean) => {
@@ -419,6 +451,10 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
         onCancel={cancelInline}
         submitLabel="Save"
         autoFocus
+        images={{
+          draft: inlineImages,
+          owner: { name: c.name, adminOnly: Boolean(c.adminOnly), viewer: viewer.address },
+        }}
       />
     ) : undefined;
 
@@ -507,6 +543,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
                       onCancel={cancelInline}
                       submitLabel="Post reply"
                       autoFocus
+                      images={{ draft: inlineImages }}
                       hint={audienceHint(audienceOf(replying.audience))}
                       audience={
                         adminWriter
@@ -563,6 +600,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
             }}
             onSubmit={submitDraft}
             submitLabel="Post"
+            images={{ draft: draftImages }}
             hint={audienceHint(audienceOf(draftAudience))}
             audience={
               adminWriter ? { value: draftAudience, onChange: setDraftAudience } : undefined
@@ -664,6 +702,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
           onClose={closeDialog}
           mode={dialog.mode}
           text={dialog.text}
+          images={dialog.images}
           name={dialog.mode === 'edit' && dialog.about ? dialog.about.name : (author?.name ?? '')}
           replyingTo={dialog.mode === 'reply' ? dialog.about?.name : null}
           adminsOnly={dialog.audience === 'admins' ? adminCount : null}
@@ -671,8 +710,13 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
           returnFocus={returnFocus}
           onSent={() => {
             // The choice of who reads it stays: a follow-up never goes public by surprise.
-            if (dialog.mode === 'post') setDraft('');
-            else setInline(null);
+            if (dialog.mode === 'post') {
+              setDraft('');
+              draftImages.reset();
+            } else {
+              setInline(null);
+              inlineImages.reset();
+            }
           }}
         />
       ) : null}
@@ -814,6 +858,7 @@ export function Composer({
   hint,
   autoFocus,
   audience,
+  images,
 }: {
   label: string;
   value: string;
@@ -834,9 +879,15 @@ export function Composer({
     onChange?: (audience: CommentAudience) => void;
     fixed?: boolean;
   };
+  /** Its pictures (ComposerImages): none where comments can't have them (a poll's). */
+  images?: { draft: DraftImages; owner?: ImageOwner };
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const audienceLabel = useId();
+  const [dropping, setDropping] = useState(false);
+  const draftImages = images?.draft;
+  const imageFiles = (list: DataTransfer | null) =>
+    [...(list?.files ?? [])].filter((f) => f.type.startsWith('image/') || f.type === '');
   // In an effect, not autoFocus: a menu that opened it (More → Edit) puts focus
   // back on its own button as it closes, after autoFocus has run.
   useEffect(() => {
@@ -849,12 +900,44 @@ export function Composer({
       onSubmit={(event: FormEvent) => {
         if (!onSubmit(event)) field.current?.focus();
       }}
-      sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}
+      // Pictures dropped anywhere on the editor are added to it.
+      onDragOver={(event: DragEvent) => {
+        if (!draftImages || !event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        setDropping(true);
+      }}
+      onDragLeave={(event: DragEvent) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(event: DragEvent) => {
+        if (!draftImages) return;
+        event.preventDefault();
+        setDropping(false);
+        draftImages.add(imageFiles(event.dataTransfer));
+      }}
+      sx={(theme) => ({
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1,
+        minWidth: 0,
+        borderRadius: 1,
+        outline: dropping ? `2px dashed ${theme.palette.primary.main}` : 'none',
+        outlineOffset: 4,
+      })}
     >
       <TextField
         label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        // A pasted screenshot (a picture and no text) is added as an image.
+        onPaste={(event: ClipboardEvent<HTMLDivElement>) => {
+          if (!draftImages) return;
+          const files = imageFiles(event.clipboardData);
+          if (!files.length || event.clipboardData.getData('text/plain')) return;
+          event.preventDefault();
+          draftImages.add(files);
+        }}
         multiline
         minRows={2}
         maxRows={8}
@@ -867,6 +950,7 @@ export function Composer({
         }
         slotProps={{ htmlInput: { maxLength: COMMENT_MAX } }}
       />
+      {draftImages ? <ComposerImages draft={draftImages} owner={images?.owner} /> : null}
       {audience?.fixed ? (
         <Typography
           variant="body2"
@@ -911,6 +995,11 @@ export function Composer({
         </Box>
       ) : null}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 1 }}>
+        {draftImages ? (
+          <Box sx={{ mr: 'auto', ml: -1 }}>
+            <AddImageButton draft={draftImages} />
+          </Box>
+        ) : null}
         {onCancel ? (
           <Button onClick={onCancel} sx={{ minHeight: 44 }}>
             Cancel

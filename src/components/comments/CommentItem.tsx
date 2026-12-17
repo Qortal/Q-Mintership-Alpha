@@ -29,6 +29,7 @@ import { PersonByName } from '../../pages/history/parts/PersonByName';
 import { formatDateTime, formatRelative } from '../../utils/format';
 import { CommentMenu, type CommentAction } from './CommentMenu';
 import { CommentText } from './CommentText';
+import { CommentImages } from './CommentImages';
 import { ToneChip } from '../common/Section';
 import {
   ANSWER_BADGE_LABEL,
@@ -329,7 +330,17 @@ export function CommentItem(props: CommentItemProps) {
           ) : (
             <>
               {c.hidden ? <Muted>Hidden by a Minter Admin. You chose to show it.</Muted> : null}
-              <CommentText text={c.text} />
+              {c.text ? <CommentText text={c.text} /> : null}
+              {c.images?.length ? (
+                <Box sx={{ mt: c.text ? 1 : 0.25 }}>
+                  <CommentImages
+                    images={c.images}
+                    name={c.name}
+                    adminOnly={Boolean(c.adminOnly)}
+                    viewer={viewer.address}
+                  />
+                </Box>
+              ) : null}
             </>
           )}
         </Box>

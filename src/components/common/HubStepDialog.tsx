@@ -37,6 +37,8 @@ export interface HubStep {
   /** Inline words shown (and spoken) under the stage while this step runs. */
   running?: ReactNode;
   feeTxType: GroupTxType | 'ARBITRARY';
+  /** How many fees the step pays (a multiple publish: one per file). */
+  feeTimes?: number;
 }
 
 export interface StepRunResult {
@@ -278,7 +280,7 @@ export function HubStepDialog(props: HubStepDialogProps) {
                         {n}
                       </Typography>
                     ))}
-                    <FeeNote txType={step.feeTxType} />
+                    <FeeNote txType={step.feeTxType} times={step.feeTimes} />
                   </Box>
                 ) : null}
               </Box>

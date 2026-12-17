@@ -49,6 +49,7 @@ const WRITE_ACTIONS = [
   'JOIN_GROUP',
   'SIGN_TRANSACTION',
   'PUBLISH_QDN_RESOURCE',
+  'PUBLISH_MULTIPLE_QDN_RESOURCES',
 ];
 
 export function installWorld(

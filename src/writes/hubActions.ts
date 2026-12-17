@@ -11,6 +11,8 @@
  * - JOIN_GROUP never needs approval (Hub sends txGroupId 0 itself).
  * - GROUP_APPROVAL has no Hub action: the app builds the bytes and sends
  *   SIGN_TRANSACTION with process: true.
+ * - A comment with pictures is PUBLISH_MULTIPLE_QDN_RESOURCES: one Hub
+ *   dialog, the pictures first and the comment last, one fee each.
  */
 import { BAN_MAX_SECONDS, INVITE_TIME_SECONDS, MINTER_GROUP_ID } from '../data/constants';
 import {
@@ -31,6 +33,12 @@ import {
   type VoteRecord,
 } from '../data/adminPollRecords';
 import type { AdminCommentRecord, AdminNoteRecord } from '../data/adminNoteRecords';
+import {
+  ADMIN_IMAGE_SERVICE,
+  IMAGE_SERVICE,
+  imageFilename,
+  type ImageMimeType,
+} from '../data/commentImages';
 
 export interface HubRequest {
   action: string;
@@ -171,6 +179,91 @@ export function publishEncryptedRequest(
   };
 }
 
+/** A picture to publish with its comment: its identifier and its bytes as base64. */
+export interface ImageResource {
+  identifier: string;
+  data64: string;
+  mimeType: ImageMimeType;
+}
+
+/** A single publish request as one of a multiple publish's resources (no action). */
+function commentResource(request: HubRequest): Record<string, unknown> {
+  const resource: Record<string, unknown> = { ...request };
+  delete resource.action;
+  return resource;
+}
+
+/**
+ * A comment (or its edit) with new pictures, in one Hub dialog: the pictures
+ * (service IMAGE) first, so they are there when the comment is, then the
+ * comment as publishCommentRequest sends it. Hub publishes them in order and
+ * charges the fee for each.
+ */
+export function publishCommentWithImagesRequest(
+  name: string,
+  identifier: string,
+  record: CommentRecord,
+  images: readonly ImageResource[],
+  description?: string
+): HubRequest {
+  if (!images.length) return publishCommentRequest(name, identifier, record, description);
+  const comment = commentResource(publishCommentRequest(name, identifier, record, description));
+  return {
+    action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
+    resources: [
+      ...images.map((image, i) => ({
+        name,
+        service: IMAGE_SERVICE,
+        identifier: image.identifier,
+        data64: image.data64,
+        filename: imageFilename(i, image.mimeType),
+      })),
+      comment,
+    ],
+  };
+}
+
+/**
+ * A comment for the Minter Admins (or its edit) with new pictures, in one Hub
+ * dialog, every one encrypted to `publicKeys` as publishEncryptedRequest's
+ * record is: the pictures as IMAGE_PRIVATE first, the comment
+ * (DOCUMENT_PRIVATE) last. Hub encrypts each resource of a request with
+ * `encrypt` (get.ts publishMultipleQDNResources), and adds the writer's key.
+ */
+export function publishEncryptedWithImagesRequest(
+  name: string,
+  identifier: string,
+  record: AdminCommentRecord,
+  images: readonly ImageResource[],
+  publicKeys: readonly string[],
+  description?: string
+): HubRequest {
+  const single = publishEncryptedRequest(name, identifier, record, publicKeys, description);
+  if (!images.length) return single;
+  const { encrypt, publicKeys: keys, ...rest } = single;
+  const comment = commentResource(rest);
+  return {
+    action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
+    resources: [
+      ...images.map((image, i) => ({
+        name,
+        service: ADMIN_IMAGE_SERVICE,
+        identifier: image.identifier,
+        data64: image.data64,
+        filename: imageFilename(i, image.mimeType),
+      })),
+      comment,
+    ],
+    encrypt,
+    publicKeys: keys,
+  };
+}
+
+/** How many resources (and fees, and transactions) a request publishes. */
+export function resourceCount(request: HubRequest): number {
+  return Array.isArray(request.resources) ? request.resources.length : 1;
+}
+
 /** The Core transaction type each action creates (for the after-timeout lookup and fees). */
 export const TX_TYPE_OF_ACTION: Record<string, GroupTxType | 'ARBITRARY'> = {
   INVITE_TO_GROUP: 'GROUP_INVITE',
@@ -183,6 +276,7 @@ export const TX_TYPE_OF_ACTION: Record<string, GroupTxType | 'ARBITRARY'> = {
   JOIN_GROUP: 'JOIN_GROUP',
   SIGN_TRANSACTION: 'GROUP_APPROVAL',
   PUBLISH_QDN_RESOURCE: 'ARBITRARY',
+  PUBLISH_MULTIPLE_QDN_RESOURCES: 'ARBITRARY',
 };
 
 /** The actions this app may ever send. Anything else is refused by the runner. */

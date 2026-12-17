@@ -25,6 +25,7 @@ import {
   type HideRecord,
 } from './commentRecords';
 import { parseAdminCommentIdentifier } from './adminNoteRecords';
+import { imagesWord, isImageOnlyText, sameImages, type CommentImage } from './commentImages';
 import type { QdnRow, TxRow } from './types';
 
 /** Allowance for clock differences between a transaction and a QDN row. */
@@ -366,7 +367,10 @@ export interface CommentView {
   status: 'shown' | 'unavailable';
   /** Unavailable for now: the node is still fetching it from peers. */
   fetching: boolean;
+  /** Its words; empty for pictures alone (data/commentImages.ts: the stand-in isn't shown). */
   text: string;
+  /** Its pictures, in order (none when deleted). */
+  images?: CommentImage[];
   deleted: boolean;
   edited: boolean;
   replyTo: string | null;
@@ -396,6 +400,7 @@ export interface CommentThread {
 export function sameComment(a: CommentRecord, b: CommentRecord): boolean {
   return (
     a.text === b.text &&
+    sameImages(a.images, b.images) &&
     Boolean(a.deleted) === Boolean(b.deleted) &&
     (a.replyTo ?? null) === (b.replyTo ?? null)
   );
@@ -421,10 +426,16 @@ export const REPLY_EXCERPT_CHARS = 140;
 function excerptOf(v: CommentView): string | null {
   if (v.status !== 'shown' || v.deleted || v.hidden || v.muted) return null;
   const text = v.text.replace(/\s+/g, ' ').trim();
-  if (!text) return null;
+  if (!text) return v.images?.length ? imagesWord(v.images.length) : null;
   return text.length > REPLY_EXCERPT_CHARS
     ? `${text.slice(0, REPLY_EXCERPT_CHARS).trimEnd()}…`
     : text;
+}
+
+/** A comment's words as shown: none when deleted, or when it is pictures alone. */
+function textOf(record: CommentRecord | null): string {
+  if (!record || record.deleted) return '';
+  return isImageOnlyText(record.text, record.images?.length ?? 0) ? '' : record.text;
 }
 
 export function buildThreads(input: BuildThreadsInput): CommentThread[] {
@@ -442,7 +453,8 @@ export function buildThreads(input: BuildThreadsInput): CommentThread[] {
     editedAt: extra.editedAt,
     status: record ? 'shown' : 'unavailable',
     fetching: !record && Boolean(extra.fetching),
-    text: record?.deleted ? '' : (record?.text ?? ''),
+    text: textOf(record),
+    ...(record?.images?.length && !record.deleted ? { images: record.images } : {}),
     deleted: Boolean(record?.deleted),
     edited: Boolean(record?.edited) && !record?.deleted,
     replyTo: record?.replyTo ?? null,

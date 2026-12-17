@@ -1,12 +1,12 @@
 /**
  * A comment's text: plain text only (never HTML or markdown; React escapes
- * it), line breaks kept, long ones folded with "Read more", and its
- * `qortal://` links as buttons that open in a new Hub tab.
+ * it), line breaks kept, long ones folded with "Read more", and its links
+ * live where they are written (LinkedText): a `qortal://` link opens in a
+ * new Hub tab, a web link is copied.
  */
 import { useId, useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
-import { commentLinks } from '../../data/commentRecords';
-import { QortalLinks } from '../common/QortalLinks';
+import { LinkedText } from '../common/LinkedText';
 
 const FOLD_CHARS = 420;
 const FOLD_LINES = 7;
@@ -15,7 +15,6 @@ export function CommentText({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const long = text.length > FOLD_CHARS || text.split('\n').length > FOLD_LINES;
-  const links = commentLinks(text);
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0 }}>
       <Typography
@@ -35,7 +34,7 @@ export function CommentText({ text }: { text: string }) {
             : {}),
         }}
       >
-        {text}
+        <LinkedText text={text} />
       </Typography>
       {long ? (
         <Button
@@ -48,7 +47,6 @@ export function CommentText({ text }: { text: string }) {
           {open ? 'Show less' : 'Read more'}
         </Button>
       ) : null}
-      <QortalLinks links={links} />
     </Box>
   );
 }

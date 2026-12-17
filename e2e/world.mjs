@@ -1288,7 +1288,7 @@ export function addComments(world) {
     replyTo: ids.helped,
   });
   comment('Zoë Newcomer', waitingKey, 'wren03', 18, {
-    text: 'Thanks for the link, that guide got me going too.',
+    text: 'Thanks for the link, that guide got me going too. The forum thread on ports helped as well: https://forum.example.org/t/node-ports',
     replyTo: ids.sameHere,
   });
   comment(

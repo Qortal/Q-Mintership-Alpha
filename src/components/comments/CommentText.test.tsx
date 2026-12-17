@@ -1,7 +1,8 @@
 /**
  * A comment's "Read more" (Simon, 2026-12-17: it "sometimes shows yet there
- * is nothing new to reveal"). jsdom has no layout, so the text's full height
- * and its line height are set here.
+ * is nothing new to reveal", and did not work well once the text was open).
+ * jsdom has no layout, so the text's full height, its line height, where the
+ * comment sits and the header's room are set here.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -9,10 +10,15 @@ import userEvent from '@testing-library/user-event';
 import { CommentText } from './CommentText';
 
 const LINE = 24;
+const HEADER_ROOM = 64;
 let textHeight = 0;
+let commentTop = 0;
+const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   textHeight = 0;
+  commentTop = 100;
+  scrollIntoView.mockClear();
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
     this: HTMLElement
   ) {
@@ -24,14 +30,29 @@ beforeEach(() => {
     return new Proxy(style, {
       get(target, key) {
         if (key === 'lineHeight') return `${LINE}px`;
+        if (key === 'scrollPaddingTop') return `${HEADER_ROOM}px`;
         const value = target[key as keyof CSSStyleDeclaration];
         return typeof value === 'function' ? value.bind(target) : value;
       },
     });
   });
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element
+  ) {
+    const top = this.hasAttribute('data-comment') ? commentTop : 0;
+    return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top } as DOMRect;
+  });
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value: scrollIntoView,
+  });
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+});
 
 function renderComment(text: string, lines: number) {
   textHeight = lines * LINE;
@@ -69,4 +90,29 @@ describe('CommentText', () => {
     );
   });
 
+  it('Show less goes back to the start of a comment that was scrolled past', async () => {
+    const user = userEvent.setup();
+    renderComment(LONG, 30);
+    await user.click(screen.getByRole('button', { name: 'Read more' }));
+    commentTop = -500;
+    await user.click(screen.getByRole('button', { name: 'Show less' }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toHaveAttribute('data-comment', 'qmp-comment-test-1');
+    expect(scrollIntoView.mock.calls[0][0]).toMatchObject({ block: 'start' });
+  });
+
+  it('Show less leaves the page where it is while the comment starts on screen', async () => {
+    const user = userEvent.setup();
+    renderComment(LONG, 30);
+    await user.click(screen.getByRole('button', { name: 'Read more' }));
+    // Under the header's room: its start is hidden behind the header.
+    commentTop = HEADER_ROOM - 10;
+    await user.click(screen.getByRole('button', { name: 'Show less' }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    scrollIntoView.mockClear();
+    commentTop = HEADER_ROOM + 20;
+    await user.click(screen.getByRole('button', { name: 'Read more' }));
+    await user.click(screen.getByRole('button', { name: 'Show less' }));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
 });

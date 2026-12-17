@@ -3,14 +3,18 @@
  * it), line breaks kept, and its `qortal://` links as buttons that open in
  * a new Hub tab. A long one shows its first six lines with "Read more", but
  * only when that hides at least three lines at the width it has now:
- * measured, so the button never opens a text that is already all shown
- * (Simon, 2026-12-17: it "sometimes shows yet there is nothing new to
- * reveal").
+ * measured, so the button never opens a text that is already all shown.
+ * "Show less" brings the comment's start back on screen when it was
+ * scrolled past while reading the whole text (Simon, 2026-12-17: it
+ * "sometimes shows yet there is nothing new to reveal", and did not work
+ * well once the text was open).
  */
 import { useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Box, Button, Typography } from '@mui/material';
 import { commentLinks } from '../../data/commentRecords';
 import { useLineCount } from '../../hooks/useLineCount';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { QortalLinks } from '../common/QortalLinks';
 
 /** Lines a long comment shows before "Read more". */
@@ -22,8 +26,19 @@ export function CommentText({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const [node, setNode] = useState<HTMLElement | null>(null);
   const id = useId();
+  const reduced = useReducedMotion();
   const long = useLineCount(node, text) >= FOLDED_LINES + MIN_HIDDEN_LINES;
   const links = commentLinks(text);
+
+  const toggle = () => {
+    if (!open) {
+      setOpen(true);
+      return;
+    }
+    // Folded now, so the page below is where it will stay.
+    flushSync(() => setOpen(false));
+    if (node) backOnScreen(node, reduced);
+  };
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0 }}>
@@ -50,7 +65,7 @@ export function CommentText({ text }: { text: string }) {
       {long ? (
         <Button
           size="small"
-          onClick={() => setOpen((v) => !v)}
+          onClick={toggle}
           aria-expanded={open}
           aria-controls={id}
           sx={{ alignSelf: 'flex-start', minHeight: 44 }}
@@ -63,3 +78,14 @@ export function CommentText({ text }: { text: string }) {
   );
 }
 
+/**
+ * After "Show less": when the comment now starts above the screen, scroll
+ * back to its start, just under the sticky header (html's
+ * scroll-padding-top, index.css). A comment on screen stays where it is.
+ */
+function backOnScreen(textNode: HTMLElement, reduced: boolean): void {
+  const comment = textNode.closest<HTMLElement>('[data-comment]') ?? textNode;
+  const visibleTop = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  if (comment.getBoundingClientRect().top >= visibleTop) return;
+  comment.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+}

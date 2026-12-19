@@ -16,7 +16,7 @@ export function flowColumns(min: number, { cards, max }: { cards?: number; max?:
     gridTemplateColumns: `repeat(auto-fill, minmax(${least}, 1fr))`,
     ...(n && max ? { maxWidth: n * max + (n - 1) * PANEL_CARD_GAP } : null),
     alignItems: 'start',
-    // Taller than its rows (a panel as tall as the others in its row): the rows stay on top.
+    // Taller than its rows (stretched by what holds it): the rows stay on top.
     alignContent: 'start',
     '& > *': { minWidth: 0 },
   } as const;
@@ -60,12 +60,14 @@ const STACK_GAP = 12;
 
 /**
  * Panels side by side, each sized by panelFlex (Decisions' sections), in DOM order: a row
- * ends where the next panel doesn't fit, and its panels end together at the bottom.
+ * ends where the next panel doesn't fit. Each panel is as tall as its own cards, as cards in
+ * a grid are: a card's comments open in place, and a panel stretched to a long open thread
+ * beside it would stand as an empty frame.
  */
 export const panelRow = {
   display: 'flex',
   flexWrap: 'wrap',
-  alignItems: 'stretch',
+  alignItems: 'flex-start',
   gap: { xs: 2, sm: `${PANEL_GAP}px` },
   containerType: 'inline-size',
   containerName: PANEL_FLOW,
@@ -85,8 +87,6 @@ export function panelFlex(cards: number) {
   return {
     flex: `${n} 1 min(100%, ${width(CARD_COLUMN)}px)`,
     minWidth: 0,
-    // The section in it is as tall as the row's tallest, so a row's panels end together.
-    display: 'grid',
     [`@container ${PANEL_FLOW} (min-width: ${2 * (CARD_COLUMN + PANEL_EDGES) + PANEL_GAP}px)`]: {
       maxWidth: width(CARD_MAX),
     },

@@ -50,6 +50,12 @@ describe('panelFlex', () => {
     expect(panelRow.containerName).toBe('panel-flow');
     expect(panelRow.flexWrap).toBe('wrap');
   });
+
+  it('keeps each panel as tall as its own cards, not as the tallest in its row', () => {
+    // An open comment thread in one panel would leave an empty frame beside it.
+    expect(panelRow.alignItems).toBe('flex-start');
+    expect(panelFlex(2)).not.toHaveProperty('display');
+  });
 });
 
 describe('stackColumns', () => {

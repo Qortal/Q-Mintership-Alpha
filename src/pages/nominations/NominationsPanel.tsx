@@ -13,6 +13,7 @@ import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutli
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import { Section } from '../../components/common/Section';
 import { CARD_COLUMN, flowColumns } from '../../components/layout/flowColumns';
+import { WIDE_PAGE } from '../../components/layout/PageBody';
 import {
   EmptyState,
   ErrorState,
@@ -115,6 +116,8 @@ export function NominationsPanel({
           placeholder="Search by name or address"
           size="small"
           fullWidth
+          // No wider in Full window than in the comfortable column.
+          sx={{ maxWidth: WIDE_PAGE }}
           slotProps={{
             htmlInput: {
               'aria-label': 'Search nominations by name or address',

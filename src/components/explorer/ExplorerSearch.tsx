@@ -58,6 +58,7 @@ import { visibleName } from '../../rules/explorer/nameNotes';
 import { useRecent, type NameMatch } from '../../state/explorer';
 import { formatDate, plural, shortAddress } from '../../utils/format';
 import { MarkedName } from '../common/MarkedName';
+import { WIDE_PAGE } from '../layout/PageBody';
 
 /** Names read per query (Core's page, ranked: data/nameSearch.ts → rankNameHits). */
 const EXPLORER_NAME_PAGE = 20;
@@ -561,7 +562,10 @@ export function ExplorerSearch({
     status = resourcesWords(resourceRows.length, resources.data?.more ?? false);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+    // No wider in Full window than in the comfortable column.
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0, maxWidth: WIDE_PAGE }}
+    >
       <Autocomplete<Option, false, false, true>
         freeSolo
         fullWidth

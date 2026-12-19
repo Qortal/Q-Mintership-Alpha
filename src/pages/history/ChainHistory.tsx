@@ -521,7 +521,7 @@ export function ChainHistory() {
 
   return (
     <Section title="On chain" id="history-chain">
-      <Typography variant="body2" color="text.secondary" sx={{ px: 0.5 }}>
+      <Typography variant="body2" color="text.secondary" sx={{ px: 0.5, maxWidth: '80ch' }}>
         Who was added to MINTER, kicked, banned or made a Minter Admin. Only approved changes
         happened; proposals that expired or were rejected are marked, and so are nominations that
         lapsed with no Minter Admin's signature. Open ones are in Nominations and Decisions.

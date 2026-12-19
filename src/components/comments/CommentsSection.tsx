@@ -18,7 +18,9 @@
  * I only want to close the top part over the screen smoothly"): what is
  * below the thread stays where it is on screen while the thread folds away
  * above it, the page following the fold frame by frame, so the toggle ends
- * where Close comments was and takes the focus.
+ * where Close comments was and takes the focus. Beside the count, how many
+ * are new since the viewer last opened them ("3 new"; Minter Admins,
+ * 2026-12-19: "Sort by newest replies or highlight them").
  */
 import { lazy, Suspense, useId, useRef, useState } from 'react';
 import { Box, Button } from '@mui/material';
@@ -67,10 +69,12 @@ export function CommentsSection({
   // Beside it, the ones from the nominee's earlier nominations (Simon, 2026-11-24: "just count
   // the new comments, and next to the new count add another count of old comments too").
   const earlier = count?.earlier ?? 0;
+  const fresh = count?.fresh ?? 0;
+  const head = fresh ? `${text}, ${formatCount(fresh)} new` : text;
   // What it shows, then what "earlier" means.
   const spoken = earlier
-    ? `${text} · ${formatCount(earlier)} earlier, from ${earlier === 1 ? 'a previous nomination' : 'previous nominations'}`
-    : text;
+    ? `${head} · ${formatCount(earlier)} earlier, from ${earlier === 1 ? 'a previous nomination' : 'previous nominations'}`
+    : head;
   // From the thread's foot: the section's bottom (and all below it) stays put on
   // screen while the thread folds, by scrolling up as much as it shrinks, each
   // frame, until the fold is done; a frame the browser already kept it is left alone.
@@ -106,6 +110,23 @@ export function CommentsSection({
         sx={{ minHeight: 44, ml: -1 }}
       >
         {text}
+        {fresh ? (
+          <Box
+            component="span"
+            sx={{
+              ml: 0.75,
+              px: 0.75,
+              borderRadius: 999,
+              bgcolor: 'primary.main',
+              color: 'primary.contrastText',
+              fontSize: '0.75rem',
+              fontWeight: 700,
+              lineHeight: 1.7,
+            }}
+          >
+            {formatCount(fresh)} new
+          </Box>
+        ) : null}
         {earlier ? (
           <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400, ml: 0.75 }}>
             · {formatCount(earlier)} earlier

@@ -381,7 +381,7 @@ const comments = (toggle, text) => async (page) => {
   await page.getByText(text).first().waitFor({ timeout: 8000 });
   await page.waitForTimeout(300);
 };
-const WREN_COMMENTS = /^Comments \(\d+\): the nomination of Wren Waiting$/;
+const WREN_COMMENTS = /^Comments \(\d+\)(, \d+ new)?: the nomination of Wren Waiting$/;
 /** Wait until every picture in `within` (a locator) has loaded and faded in, centred on screen. */
 const picturesIn = async (page, within) => {
   await within.waitFor({ timeout: 8000 });
@@ -556,6 +556,8 @@ export default {
         localStorage.removeItem('qmintership-connections-circle-order');
         // And the list an Assets screen picked.
         localStorage.removeItem('qmintership-assets-view');
+        // And the order a comments screen picked: the others show threads.
+        localStorage.removeItem('qmintership-comment-order');
         // Page width as the run asks (QMP_PAGE_WIDTH), not as a *-full screen left it.
         ${
           process.env.QMP_PAGE_WIDTH === 'full'
@@ -1095,6 +1097,74 @@ export default {
       key: 'comments-thread',
       path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
       after: comments(WREN_COMMENTS, 'Wren helped me set up my node'),
+    },
+    // Every comment and reply by its own time, newest first, each reply quoting what it answers
+    // (Minter Admins, 2026-12-19: "Date and time order would be great").
+    {
+      key: 'comments-order-newest',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
+      after: async (page) => {
+        await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
+        await page
+          .getByRole('button', { name: 'Newest first, every comment and reply' })
+          .click({ timeout: 4000 });
+        await page.waitForTimeout(300);
+      },
+    },
+    // Last opened 21 hours ago: Nora's and Zoë's replies are marked New, with Next new.
+    {
+      key: 'comments-new',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=learner`,
+      after: async (page) => {
+        await page.addInitScript(
+          ([key, value]) => {
+            try {
+              localStorage.setItem(key, value);
+            } catch {
+              // No storage: nothing is new, and the wait below says so.
+            }
+          },
+          [
+            `qmintership-comments-seen-${ADDR.learner}`,
+            JSON.stringify({
+              v: 1,
+              since: NOW - 45 * 3_600_000,
+              seen: { [ADDR.nominatedWaiting]: NOW - 21 * 3_600_000 },
+            }),
+          ]
+        );
+        await page.reload({ waitUntil: 'load' });
+        await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
+        await page.getByText('2 new since you last looked').waitFor({ timeout: 8000 });
+        await page.waitForTimeout(300);
+      },
+    },
+    // A comment's replies, listed to go to one (a sheet on phones).
+    {
+      key: 'comments-replies',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
+      overlay: true,
+      after: async (page) => {
+        await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
+        await page
+          .getByRole('button', { name: '1 reply to Lou Left: pick one to go to it' })
+          .click({ timeout: 4000 });
+        await page.locator('[role="menu"], .MuiDrawer-paper').first().waitFor({ timeout: 4000 });
+        await page.waitForTimeout(400);
+      },
+    },
+    // A reply is written right under the comment it answers, here a reply in a thread.
+    {
+      key: 'comments-reply-inline',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
+      after: async (page) => {
+        await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
+        await page.getByRole('button', { name: 'Reply to Wren Waiting' }).click({ timeout: 4000 });
+        const box = page.getByRole('textbox', { name: 'Reply to Wren Waiting' });
+        await box.fill('Good to hear it has stayed online.');
+        await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(300);
+      },
     },
     // A Minter Admin's view of the hidden comment, unfolded with Show anyway.
     {

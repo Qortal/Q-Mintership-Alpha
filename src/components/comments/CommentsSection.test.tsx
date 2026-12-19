@@ -163,7 +163,7 @@ describe('CommentsSection', () => {
     );
   });
 
-  it('opens the thread: newest first, replies, deleted, edited and hidden', async () => {
+  it('opens the thread: by latest activity, replies, deleted, edited and hidden', async () => {
     const user = userEvent.setup();
     const { ids } = await show('learner');
     await user.click(await toggle());
@@ -171,7 +171,9 @@ describe('CommentsSection', () => {
     expect(
       await within(panel).findByText(/Wren helped me set up my node/, { selector: 'p' })
     ).toBeVisible();
-    const list = within(panel).getByRole('list', { name: `Comments on ${LABEL}, newest first` });
+    const list = within(panel).getByRole('list', {
+      name: `Comments on ${LABEL}, threads with the latest activity first`,
+    });
     // Top level: the hidden one (folded), Member 7, Lou Left, Member 3 (deleted).
     expect(within(commentLi(ids.spam)).getByText('Hidden by a Minter Admin.')).toBeVisible();
     expect(within(commentLi(ids.spam)).queryByText(/Cheap QORT/)).toBeNull();
@@ -199,8 +201,8 @@ describe('CommentsSection', () => {
     const replies = await within(panel).findByRole('list', { name: 'Replies to Member 7' });
     const quotes = await within(replies).findAllByRole('button', { name: /^Replying to / });
     expect(quotes.map((q) => q.textContent)).toEqual([
-      'Replying to Member 7Wren helped me set up my node last month. Patient, clear, and they checked back a week later to see it was still minting.(go to that comment)',
-      'Replying to Nora NominatorSame experience here. Their node guide is worth a read: qortal://WEBSITE/WrenNodeGuide(go to that comment)',
+      'Replying to Member 7 · 1 day 2 hours agoWren helped me set up my node last month. Patient, clear, and they checked back a week later to see it was still minting.(go to that comment)',
+      'Replying to Nora Nominator · 20 hours agoSame experience here. Their node guide is worth a read: qortal://WEBSITE/WrenNodeGuide(go to that comment)',
     ]);
     // Zoë answered Nora's reply: the quote goes there, in the same thread.
     await user.click(quotes[1]);

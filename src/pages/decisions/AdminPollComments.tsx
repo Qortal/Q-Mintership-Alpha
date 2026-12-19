@@ -14,9 +14,15 @@ import { CommentReplies, ReplyComposerBox } from '../../components/comments/Comm
 import { CommentItem, type CommentViewer } from '../../components/comments/CommentItem';
 import { Composer } from '../../components/comments/CommentsPanel';
 import { goToComment } from '../../components/comments/commentLinkState';
+import { CommentNavContext, useCommentNavValue } from '../../components/comments/commentNav';
 import { ErrorState, ListSkeleton } from '../../components/common/states';
 import { commentTextProblems } from '../../data/commentRecords';
-import { buildThreads, type CommentView, type OptimisticComment } from '../../data/commentThread';
+import {
+  buildThreads,
+  repliesByComment,
+  type CommentView,
+  type OptimisticComment,
+} from '../../data/commentThread';
 import {
   POLL_COMMENTS_PAGE,
   loadPollThread,
@@ -259,6 +265,8 @@ export default function AdminPollComments({
     if (element) goToComment(element, reduced);
     return element;
   };
+  const replyMap = useMemo(() => repliesByComment(threads ?? []), [threads]);
+  const nav = useCommentNavValue(scopeRef, replyMap);
 
   const about = dialog && dialog.kind === 'delete' ? dialog.comment : dialog?.about;
   const returnFocus = () =>
@@ -408,25 +416,27 @@ export default function AdminPollComments({
       aria-label={`Comments on ${label}`}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 0.5, minWidth: 0 }}
     >
-      {author.name ? (
-        <Composer
-          label="Write a comment"
-          value={draft}
-          error={draftError}
-          onChange={(text) => {
-            setDraft(text);
-            if (draftError) setDraftError(null);
-          }}
-          onSubmit={submitDraft}
-          submitLabel="Post"
-          hint={`Encrypted to the Minter Admins, under your name ${author.name}.`}
-        />
-      ) : (
-        <Typography variant="body2" color="text.secondary">
-          Commenting needs a registered name: comments are published under it.
-        </Typography>
-      )}
-      {list}
+      <CommentNavContext.Provider value={nav}>
+        {author.name ? (
+          <Composer
+            label="Write a comment"
+            value={draft}
+            error={draftError}
+            onChange={(text) => {
+              setDraft(text);
+              if (draftError) setDraftError(null);
+            }}
+            onSubmit={submitDraft}
+            submitLabel="Post"
+            hint={`Encrypted to the Minter Admins, under your name ${author.name}.`}
+          />
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            Commenting needs a registered name: comments are published under it.
+          </Typography>
+        )}
+        {list}
+      </CommentNavContext.Provider>
       <Box role="status" aria-live="polite" className="qmp-visually-hidden">
         {said}
       </Box>

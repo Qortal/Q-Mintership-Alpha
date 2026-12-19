@@ -18,6 +18,36 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '4.0.2',
+    date: '2026-12-19',
+    title: 'Q-Mintership 4.0.2: long comment threads and Full window',
+    summary:
+      'Long comment threads are easier to follow, with each reply under what it answers and what’s new marked, and Full window makes good use of a wide screen, from a laptop to 4K, with no holes beside short cards.',
+    sections: [
+      {
+        title: 'For everyone',
+        notes: [
+          'In a comment thread, each reply sits under the comment or reply it answers, indented up to three levels. The replies button under a comment hides or shows its whole branch, and while they’re hidden says how many of them are new.',
+          'Choose the order of the comments, kept on this device: Threads, with the thread that has the latest comment or reply first, or Newest and Oldest, every comment and reply by time, each reply quoting what it answers.',
+          'Comments and replies posted since you last looked are marked New, Next new goes to each in turn, and the Comments button says how many are new.',
+          'Reply opens its box right under the comment you’re answering, and once Hub has sent your reply the thread goes to it. A reply’s quote goes to the comment it answers, and Back takes you to where you were.',
+          'Home in Full window has two columns on a wide screen: what to do on the left, and the rest beside it (your minting, nominations you could support, the guides, MINTER today), each in the order it had. A narrower window, or Comfortable, keeps one column.',
+          'Decisions in Full window: smaller sections share a row instead of each taking a band of the page, and no section leaves a column empty beside its cards, so the page is much shorter on a big screen.',
+          'Settings in Full window shows its sections in up to three balanced columns, each kept whole.',
+          'A decision’s, a nomination’s or a poll’s own page and the Explorer’s pages keep a readable width in Full window, centred, so a card’s columns and its comments stay close together. On a 4K or ultrawide screen, Home does the same.',
+          'On a wide screen, long text keeps a readable line length, search fields keep their usual width, and History’s months share the row.',
+        ],
+      },
+      {
+        title: 'For Minter Admins',
+        notes: [
+          'Comments on a Minter Admin poll get the same replies under what they answer, the reply box under the comment you’re answering, and the thread going to your reply.',
+          'Home in Full window shows the decisions waiting for your answer side by side, and Review stays close to the nomination waiting for a first approval.',
+        ],
+      },
+    ],
+  },
+  {
     version: '4.0.1',
     date: '2026-12-16',
     title: 'Q-Mintership 4.0.1: answer in the columns',

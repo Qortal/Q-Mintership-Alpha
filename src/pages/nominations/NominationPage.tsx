@@ -23,7 +23,7 @@ import {
   ListSkeleton,
   TruncatedNote,
 } from '../../components/common/states';
-import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
+import { PageBody, WIDE_PAGE, ITEM_PAGE } from '../../components/layout/PageBody';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { NominationCard } from '../../components/nomination/NominationCard';
 import { NomineeAction } from '../../components/nomination/NomineeAction';
@@ -86,7 +86,9 @@ function Shell({
           address ? <CopyLinkButton path={nominationPath(address)} what="this nomination" /> : null
         }
       />
-      <PageBody $maxWidth={WIDE_PAGE}>{children}</PageBody>
+      <PageBody $maxWidth={WIDE_PAGE} $fullMax={ITEM_PAGE}>
+        {children}
+      </PageBody>
     </>
   );
 }

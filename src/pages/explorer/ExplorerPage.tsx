@@ -28,7 +28,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import QuizOutlinedIcon from '@mui/icons-material/QuizOutlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody } from '../../components/layout/PageBody';
+import { PageBody, DATA_PAGE } from '../../components/layout/PageBody';
 import { focusPageTitle } from '../../components/layout/pageFocus';
 import { CopyShownLinkButton } from '../../components/common/CopyLinkButton';
 import { AvatarStack, PersonChip } from '../../components/common/Person';
@@ -387,12 +387,13 @@ function RecentlyJoined() {
 function QuickStarts() {
   return (
     <Section title="Quick starts" id="explorer-quick">
+      {/* Two columns filled top to bottom, each card whole: no hole beside a short one. */}
       <Box
         sx={{
-          display: 'grid',
-          gap: 1.5,
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-          alignItems: 'start',
+          columnCount: { xs: 1, md: 2 },
+          columnGap: 1.5,
+          '& > *': { breakInside: 'avoid' },
+          '& > :not(:last-child)': { mb: 1.5 },
         }}
       >
         <YourAccount />
@@ -459,7 +460,7 @@ export default function ExplorerPage() {
         subtitle="Look up any Qortal account or transaction"
         actions={<CopyShownLinkButton />}
       />
-      <PageBody>
+      <PageBody $fullMax={DATA_PAGE}>
         {/* No focus on phones or touch screens: the keyboard would cover the page. */}
         <ExplorerSearch autoFocus={!phone && !landscape && !touch} />
         {/* Right under the search (Simon, 2026-10-17). */}

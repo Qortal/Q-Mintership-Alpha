@@ -60,7 +60,7 @@ import { useTheme } from '@mui/material/styles';
 import { visuallyHidden } from '@mui/utils';
 import { useAtom, useAtomValue } from 'jotai';
 import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
-import { CARD_COLUMN } from '../../components/layout/flowColumns';
+import { CARD_COLUMN, panelFlex, panelRow } from '../../components/layout/flowColumns';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { BOTTOM_NAV_HEIGHT } from '../../components/layout/BottomNav';
 import { FabClearance, PageFab } from '../../components/layout/PageFab';
@@ -369,6 +369,12 @@ function DecisionsQueue() {
       })
     : [];
   const waiting = (nominationsQ.data?.open ?? []).filter((n) => n.state === 'waiting');
+  // The sections after the collecting ones (a row of panels in Full window, as those are).
+  const showsWaiting =
+    !kind && (waiting.length > 0 || nominationsQ.isLoading || nominationsQ.isError);
+  const showsPolls = isAdmin && Boolean(pollAuthor) && (!kind || kind === 'askAdmins');
+  const showsUnusual = !kind && isAdmin && Boolean(data?.unusual.length);
+  const showsOthers = !kind && isAdmin && Boolean(data?.others.length);
   const hiddenNote = hiddenCount ? (
     <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
       <Typography variant="body2" color="text.secondary">
@@ -643,20 +649,24 @@ function DecisionsQueue() {
                       ? `${plural(signable.length, 'decision')} waiting for your answer`
                       : 'Nothing waiting for your answer'}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" color="text.secondary" sx={{ maxWidth: '80ch' }}>
                     Each needs {plural(needed, 'approval')}:{' '}
                     {describeThreshold(data.group.approvalThreshold)}, counting all {totalAdmins}{' '}
                     admin seats. Approve the ones you agree with. Reject the ones you don’t, or let
                     them expire: {plural(needed, 'rejection')} end one as rejected.
                   </Typography>
                   {doubles.length ? (
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" color="text.secondary" sx={{ maxWidth: '80ch' }}>
                       {doublesAsideText(doubles.length)}
                     </Typography>
                   ) : null}
                 </Card>
               ) : (
-                <Alert severity="info" role="note">
+                <Alert
+                  severity="info"
+                  role="note"
+                  sx={{ '& .MuiAlert-message': { maxWidth: '80ch' } }}
+                >
                   Only Minter Admins approve or reject decisions. Here you can follow each one: who
                   proposed it, who has approved or rejected it, and how long is left. Each needs{' '}
                   {needed} Minter Admin approvals. On a nomination, a kick, a ban or a new Minter
@@ -727,44 +737,56 @@ function DecisionsQueue() {
                     {groups.length ? <GroupJumps groups={groups} reduced={reduced} /> : null}
                     {hiddenNote}
                   </Section>
-                  {groups.map((g) => {
-                    const Icon = SECTION_ICON[g.key];
-                    return (
-                      <Box
-                        key={g.key}
-                        id={decisionGroupId(g.key)}
-                        sx={{ scrollMarginTop: 'calc(var(--qmp-header-offset, 0px) + 16px)' }}
-                      >
-                        <Section
-                          title={g.label}
-                          count={g.decisions.length}
-                          accent={accentOf(g.key)}
-                          icon={<Icon />}
-                          badge={
-                            g.heading.phase ? (
-                              <DecisionPhaseChip phase={g.heading.phase} />
-                            ) : undefined
-                          }
-                          id={`${decisionGroupId(g.key)}-section`}
-                          flow={CARD_COLUMN}
+                  {/* In Full window, kinds with a few cards share a row (flowColumns.ts → panelFlex). */}
+                  <Box sx={panelRow}>
+                    {groups.map((g) => {
+                      const Icon = SECTION_ICON[g.key];
+                      return (
+                        <Box
+                          key={g.key}
+                          id={decisionGroupId(g.key)}
+                          sx={{
+                            ...panelFlex(g.decisions.length),
+                            scrollMarginTop: 'calc(var(--qmp-header-offset, 0px) + 16px)',
+                          }}
                         >
-                          {g.decisions.map(collectingCard(data.now, false, g.heading))}
-                        </Section>
-                      </Box>
-                    );
-                  })}
+                          <Section
+                            title={g.label}
+                            count={g.decisions.length}
+                            accent={accentOf(g.key)}
+                            icon={<Icon />}
+                            badge={
+                              g.heading.phase ? (
+                                <DecisionPhaseChip phase={g.heading.phase} />
+                              ) : undefined
+                            }
+                            id={`${decisionGroupId(g.key)}-section`}
+                            flow={CARD_COLUMN}
+                            cards={g.decisions.length}
+                          >
+                            {g.decisions.map(collectingCard(data.now, false, g.heading))}
+                          </Section>
+                        </Box>
+                      );
+                    })}
+                  </Box>
                 </>
               ) : collecting.length ? (
-                <Section
-                  title="Collecting approvals"
-                  count={collecting.length}
-                  accent={accentOf('neutral')}
-                  id="collecting"
-                  flow={CARD_COLUMN}
-                >
-                  {shown.map(collectingCard(data.now, true))}
-                  {hiddenNote}
-                </Section>
+                <Box sx={panelRow}>
+                  <Box sx={panelFlex(shown.length)}>
+                    <Section
+                      title="Collecting approvals"
+                      count={collecting.length}
+                      accent={accentOf('neutral')}
+                      id="collecting"
+                      flow={CARD_COLUMN}
+                      cards={shown.length}
+                    >
+                      {shown.map(collectingCard(data.now, true))}
+                      {hiddenNote}
+                    </Section>
+                  </Box>
+                </Box>
               ) : null}
 
               {selecting ? (
@@ -783,104 +805,135 @@ function DecisionsQueue() {
                 />
               ) : null}
 
-              {!kind && (waiting.length || nominationsQ.isLoading || nominationsQ.isError) ? (
-                <Section
-                  title="Waiting for a Minter Admin"
-                  count={waiting.length || undefined}
-                  accent={accentOf('waiting')}
-                  icon={<SECTION_ICON.waiting />}
-                  id="waiting"
-                  flow={CARD_COLUMN}
-                >
-                  {nominationsQ.isLoading && !nominationsQ.data ? <CardSkeleton lines={3} /> : null}
-                  {nominationsQ.isError && !nominationsQ.data ? (
-                    <ErrorState
-                      compact
-                      title="Couldn’t load the nominations."
-                      error={nominationsQ.error}
-                      onRetry={() => void nominationsQ.refetch()}
-                    />
+              {showsWaiting || showsPolls || closed.length || showsUnusual || showsOthers ? (
+                <Box sx={panelRow}>
+                  {showsWaiting ? (
+                    <Box sx={panelFlex(waiting.length)}>
+                      <Section
+                        title="Waiting for a Minter Admin"
+                        count={waiting.length || undefined}
+                        accent={accentOf('waiting')}
+                        icon={<SECTION_ICON.waiting />}
+                        id="waiting"
+                        flow={CARD_COLUMN}
+                        cards={waiting.length}
+                      >
+                        {nominationsQ.isLoading && !nominationsQ.data ? (
+                          <CardSkeleton lines={3} />
+                        ) : null}
+                        {nominationsQ.isError && !nominationsQ.data ? (
+                          <ErrorState
+                            compact
+                            title="Couldn’t load the nominations."
+                            error={nominationsQ.error}
+                            onRetry={() => void nominationsQ.refetch()}
+                          />
+                        ) : null}
+                        {waiting.length ? (
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ maxWidth: '80ch' }}
+                          >
+                            Nominated, but no Minter Admin has approved yet. The first approval puts
+                            the nomination on chain and starts the clock.
+                          </Typography>
+                        ) : null}
+                        {waiting.map((n) => (
+                          <WaitingNominationCard
+                            key={n.nominee}
+                            nomination={n}
+                            now={data.now}
+                            admin={isAdmin}
+                            myAddress={signer?.address ?? null}
+                            onConsider={setConsiderRequest}
+                            onFirst={() => setFirstTarget(n)}
+                          />
+                        ))}
+                      </Section>
+                    </Box>
                   ) : null}
-                  {waiting.length ? (
-                    <Typography variant="body2" color="text.secondary">
-                      Nominated, but no Minter Admin has approved yet. The first approval puts the
-                      nomination on chain and starts the clock.
-                    </Typography>
+
+                  {showsPolls && pollAuthor ? (
+                    <Suspense
+                      fallback={
+                        <Box sx={panelFlex(1)}>
+                          <CardSkeleton lines={2} />
+                        </Box>
+                      }
+                    >
+                      <AdminPollsSection
+                        panel
+                        author={pollAuthor}
+                        onAsk={() => navigate(PATHS.ask)}
+                        hideVoted={hideAnswered}
+                        onShowVoted={() => {
+                          // The note's button goes: focus to the switch it turned off, when shown.
+                          hideAnsweredSwitch.current?.focus();
+                          setHideAnswered(false);
+                        }}
+                      />
+                    </Suspense>
                   ) : null}
-                  {waiting.map((n) => (
-                    <WaitingNominationCard
-                      key={n.nominee}
-                      nomination={n}
-                      now={data.now}
-                      admin={isAdmin}
-                      myAddress={signer?.address ?? null}
-                      onConsider={setConsiderRequest}
-                      onFirst={() => setFirstTarget(n)}
-                    />
-                  ))}
-                </Section>
-              ) : null}
 
-              {isAdmin && pollAuthor && (!kind || kind === 'askAdmins') ? (
-                <Suspense fallback={<CardSkeleton lines={2} />}>
-                  <AdminPollsSection
-                    author={pollAuthor}
-                    onAsk={() => navigate(PATHS.ask)}
-                    hideVoted={hideAnswered}
-                    onShowVoted={() => {
-                      // The note's button goes: focus to the switch it turned off, when shown.
-                      hideAnsweredSwitch.current?.focus();
-                      setHideAnswered(false);
-                    }}
-                  />
-                </Suspense>
-              ) : null}
+                  {closed.length ? (
+                    <Box sx={panelFlex(closed.length)}>
+                      <Section
+                        title="Too late to approve"
+                        count={closed.length}
+                        accent={accentOf('neutral')}
+                        id="closed"
+                        flow={CARD_COLUMN}
+                        cards={closed.length}
+                      >
+                        {closed.map((d) => (
+                          <DecisionCard
+                            key={d.signature}
+                            accent={accentOf(decisionGroup(d))}
+                            // The section's title says it; an expired one keeps its chip.
+                            phaseAbove={d.phase === 'tooLate'}
+                            decision={d}
+                            now={data.now}
+                            myPublicKey={myKey}
+                            canAct={isAdmin}
+                            nomination={nominationFor(d)}
+                            nominationsState={nominationsState}
+                            onRetryNominations={retryNominations}
+                            adminNames={adminNames}
+                            subjectFacts={factsFor(d.subject)}
+                            impact={impactOf(d)}
+                            risk={riskOf(d)}
+                            labelOf={labelOf}
+                          />
+                        ))}
+                      </Section>
+                    </Box>
+                  ) : null}
 
-              {closed.length ? (
-                <Section
-                  title="Too late to approve"
-                  count={closed.length}
-                  accent={accentOf('neutral')}
-                  id="closed"
-                  flow={CARD_COLUMN}
-                >
-                  {closed.map((d) => (
-                    <DecisionCard
-                      key={d.signature}
-                      accent={accentOf(decisionGroup(d))}
-                      // The section's title says it; an expired one keeps its chip.
-                      phaseAbove={d.phase === 'tooLate'}
-                      decision={d}
-                      now={data.now}
-                      myPublicKey={myKey}
-                      canAct={isAdmin}
-                      nomination={nominationFor(d)}
-                      nominationsState={nominationsState}
-                      onRetryNominations={retryNominations}
-                      adminNames={adminNames}
-                      subjectFacts={factsFor(d.subject)}
-                      impact={impactOf(d)}
-                      risk={riskOf(d)}
-                      labelOf={labelOf}
-                    />
-                  ))}
-                </Section>
-              ) : null}
+                  {showsUnusual ? (
+                    <Box sx={panelFlex(1)}>
+                      <Section
+                        title="Unusual approval route"
+                        accent={accentOf('neutral')}
+                        id="unusual"
+                      >
+                        <UnusualList decisions={data.unusual} now={data.now} />
+                      </Section>
+                    </Box>
+                  ) : null}
 
-              {!kind && isAdmin && data.unusual.length ? (
-                <Section title="Unusual approval route" accent={accentOf('neutral')} id="unusual">
-                  <UnusualList decisions={data.unusual} now={data.now} />
-                </Section>
-              ) : null}
-
-              {!kind && isAdmin && data.others.length ? (
-                <Section
-                  title="Other transactions waiting for Minter Admins"
-                  accent={accentOf('neutral')}
-                  id="others"
-                >
-                  <OtherPendingList items={data.others} now={data.now} />
-                </Section>
+                  {showsOthers ? (
+                    <Box sx={panelFlex(1)}>
+                      <Section
+                        title="Other transactions waiting for Minter Admins"
+                        accent={accentOf('neutral')}
+                        id="others"
+                      >
+                        <OtherPendingList items={data.others} now={data.now} />
+                      </Section>
+                    </Box>
+                  ) : null}
+                </Box>
               ) : null}
 
               {showsDecisions ? (

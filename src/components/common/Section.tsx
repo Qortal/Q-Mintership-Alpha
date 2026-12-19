@@ -89,6 +89,7 @@ export function Section({
   count,
   badge,
   flow,
+  cards,
 }: {
   title: string;
   action?: ReactNode;
@@ -107,6 +108,8 @@ export function Section({
   badge?: ReactNode;
   /** The narrowest a card may get beside another (layout/flowColumns.ts → CARD_COLUMN). */
   flow?: number;
+  /** With `flow`: how many cards it holds, so it never has more columns than cards. */
+  cards?: number;
 }) {
   const headingId = id ? `${id}-title` : undefined;
   const ref = useRef<HTMLElement>(null);
@@ -179,7 +182,7 @@ export function Section({
           : null,
         flow
           ? {
-              ...flowColumns(flow),
+              ...flowColumns(flow, { cards }),
               '& > :not(article):not([data-card])': { gridColumn: '1 / -1' },
             }
           : null,

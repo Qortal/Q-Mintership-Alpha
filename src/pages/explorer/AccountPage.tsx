@@ -18,7 +18,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Box, Typography, useMediaQuery } from '@mui/material';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
+import { PageBody, WIDE_PAGE, DATA_PAGE } from '../../components/layout/PageBody';
 import { CopyShownLinkButton } from '../../components/common/CopyLinkButton';
 import { AddressText } from '../../components/common/Person';
 import { EXPLORER_PERSON_LINKS, PersonLinkContext } from '../../components/common/personLinks';
@@ -361,7 +361,7 @@ export default function AccountPage() {
       >
         {showTabs && tabsInHeader ? tabBar : null}
       </PageHeader>
-      <PageBody $maxWidth={WIDE_PAGE}>
+      <PageBody $maxWidth={WIDE_PAGE} $fullMax={DATA_PAGE}>
         {body}
         {showTabs && opened ? (
           <>

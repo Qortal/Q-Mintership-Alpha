@@ -34,7 +34,7 @@ import { useAdminViewer } from '../../hooks/useViewerIsAdmin';
 import { QdnDeletedError } from '../../data/qdn';
 import { useQuery } from '../../hooks/useQuery';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody } from '../../components/layout/PageBody';
+import { PageBody, ITEM_PAGE } from '../../components/layout/PageBody';
 import { PersonChip } from '../../components/common/Person';
 import { Card, Section } from '../../components/common/Section';
 import {
@@ -124,7 +124,7 @@ export default function LegacyCardPage() {
           board ? <CopyLinkButton path={legacyCardPath(identifier)} what="this card" /> : null
         }
       />
-      <PageBody>{content}</PageBody>
+      <PageBody $fullMax={ITEM_PAGE}>{content}</PageBody>
     </>
   );
 }

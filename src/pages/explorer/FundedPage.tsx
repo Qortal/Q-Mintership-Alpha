@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Box, Button, LinearProgress, Typography } from '@mui/material';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
+import { PageBody, WIDE_PAGE, DATA_PAGE } from '../../components/layout/PageBody';
 import { CopyShownLinkButton } from '../../components/common/CopyLinkButton';
 import { PersonChip } from '../../components/common/Person';
 import { EXPLORER_PERSON_LINKS, PersonLinkContext } from '../../components/common/personLinks';
@@ -206,7 +206,9 @@ export default function FundedPage() {
           </>
         }
       />
-      <PageBody $maxWidth={WIDE_PAGE}>{body}</PageBody>
+      <PageBody $maxWidth={WIDE_PAGE} $fullMax={DATA_PAGE}>
+        {body}
+      </PageBody>
     </PersonLinkContext>
   );
 }

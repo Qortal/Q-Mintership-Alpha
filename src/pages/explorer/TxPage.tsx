@@ -13,7 +13,7 @@
  */
 import { useLocation, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody } from '../../components/layout/PageBody';
+import { PageBody, ITEM_PAGE } from '../../components/layout/PageBody';
 import { CopyShownLinkButton } from '../../components/common/CopyLinkButton';
 import {
   EXPLORER_PERSON_LINKS,
@@ -100,7 +100,7 @@ export default function TxPage() {
           </>
         }
       />
-      <PageBody>{body}</PageBody>
+      <PageBody $fullMax={ITEM_PAGE}>{body}</PageBody>
     </PersonLinkContext>
   );
 }

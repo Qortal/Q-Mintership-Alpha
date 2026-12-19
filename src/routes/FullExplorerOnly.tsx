@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { ListSkeleton } from '../components/common/states';
-import { PageBody } from '../components/layout/PageBody';
+import { PageBody, DATA_PAGE } from '../components/layout/PageBody';
 import { isAddress } from '../data/accounts';
 import { useFullExplorer } from '../hooks/useFullExplorer';
 import { PATHS, explorerAccountPath } from './paths';
@@ -31,7 +31,7 @@ export function FullExplorerOnly({ children }: { children: ReactNode }) {
   if (full) return <>{children}</>;
   if (full === false) return <Navigate to={elsewhere(pathname, address)} replace />;
   return (
-    <PageBody>
+    <PageBody $fullMax={DATA_PAGE}>
       <ListSkeleton count={3} label="Loading" />
     </PageBody>
   );

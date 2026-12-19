@@ -36,7 +36,15 @@ export function Step({ n, title, children }: { n: number; title: string; childre
       </Box>
       <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
         <Typography sx={{ fontWeight: 700 }}>{title}</Typography>
-        <Box sx={{ typography: 'body2', color: 'text.secondary', overflowWrap: 'anywhere' }}>
+        <Box
+          sx={{
+            typography: 'body2',
+            color: 'text.secondary',
+            overflowWrap: 'anywhere',
+            // Lines that still read well where the list is wide (Home in Full window).
+            maxWidth: '80ch',
+          }}
+        >
           {children}
         </Box>
       </Box>

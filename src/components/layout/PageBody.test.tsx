@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { pageWidthAtom } from '../../state/settings';
-import { PageBody } from './PageBody';
+import { DATA_PAGE, ITEM_PAGE, PageBody } from './PageBody';
 import { Section } from '../common/Section';
 import { CARD_COLUMN, SECTION_COLUMN } from './flowColumns';
 import { fullWindowMaxWidth } from '../../test/fullWindow';
@@ -20,7 +20,9 @@ function Pages() {
       <PageBody data-testid="list" />
       <PageBody data-testid="wide" $maxWidth={960} />
       <PageBody data-testid="form" $form />
-      <PageBody data-testid="sections" $flow={SECTION_COLUMN} />
+      <PageBody data-testid="item" $maxWidth={960} $fullMax={ITEM_PAGE} />
+      <PageBody data-testid="data" $fullMax={DATA_PAGE} />
+      <PageBody data-testid="sections" $columns={SECTION_COLUMN} />
     </>
   );
 }
@@ -34,6 +36,8 @@ describe('PageBody: Page width (crowetic, 2026-10-23)', () => {
     expect(styleOf('list').marginLeft).toBe('auto');
     expect(fullOf('list')).toBeNull();
     expect(fullOf('wide')).toBeNull();
+    expect(styleOf('item').maxWidth).toBe('960px');
+    expect(fullOf('item')).toBeNull();
   });
 
   it('Full window spans the window, but a form and a phone held sideways keep their width', () => {
@@ -42,18 +46,30 @@ describe('PageBody: Page width (crowetic, 2026-10-23)', () => {
     expect(fullOf('list')).toBe('none');
     expect(fullOf('wide')).toBe('none');
     expect(fullOf('form')).toBeNull();
+    // A page about one thing, and the Explorer's, grow only so far (crowetic, 2026-12-19).
+    expect(fullOf('item')).toBe(`${ITEM_PAGE}px`);
+    expect(fullOf('data')).toBe(`${DATA_PAGE}px`);
     // A phone held sideways (under 500 px tall) keeps its column: the rule is only for taller frames.
     expect(styleOf('list').maxWidth).toBe('760px');
     expect(styleOf('form').maxWidth).toBe('680px');
   });
 
-  it('flows its sections into as many columns as fit, one when only one does', () => {
-    render(<Pages />);
-    expect(styleOf('sections').display).toBe('grid');
-    expect(styleOf('sections').gridTemplateColumns).toBe(
-      `repeat(auto-fill, minmax(min(100%, ${SECTION_COLUMN}px), 1fr))`
+  it('fills columns with its sections, each kept whole, one column when only one fits', () => {
+    render(
+      <>
+        <Pages />
+        <PageBody data-testid="settings" $columns={SECTION_COLUMN}>
+          <section data-testid="first" />
+          <section data-testid="last" />
+        </PageBody>
+      </>
     );
-    // A page without $flow stays the list it was.
+    expect(styleOf('sections').display).toBe('block');
+    expect(styleOf('sections').columnWidth).toBe(`${SECTION_COLUMN}px`);
+    expect(styleOf('first').breakInside).toBe('avoid');
+    expect(styleOf('first').marginBottom).toBe('20px');
+    expect(styleOf('last').marginBottom).toMatch(/^0(px)?$/);
+    // A page without $columns stays the list it was.
     expect(styleOf('list').display).toBe('flex');
   });
 

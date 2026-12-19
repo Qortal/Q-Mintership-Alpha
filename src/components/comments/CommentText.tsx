@@ -49,6 +49,8 @@ export function CommentText({ text }: { text: string }) {
           m: 0,
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere',
+          // Lines that still read well where the card is wide (Full window).
+          maxWidth: '90ch',
           ...(long && !open
             ? {
                 display: '-webkit-box',

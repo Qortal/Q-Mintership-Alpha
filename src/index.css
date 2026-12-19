@@ -196,6 +196,11 @@ html[data-motion='reduce'] {
   animation-fill-mode: backwards;
 }
 
+/* A page in columns (Home in Full window): each column's blocks rise, not the columns. */
+:where(.qmp-reveal) > .qmp-columns {
+  animation-name: none;
+}
+
 /* A section's content and the page header's: a fade only, so nothing rises
    twice. Its first eight children fade in, and a list's first six rows
    follow one another; the rest come with them, so a long list or a long

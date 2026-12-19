@@ -10,6 +10,7 @@ import { Section, StatTile } from '../../components/common/Section';
 import { useNominations } from '../../hooks/useData';
 import { formatCount } from '../../utils/format';
 import type { NeededSignatures } from './homeData';
+import { IN_HOME_SIDE } from './homeLayout';
 
 function Value({ value }: { value: number | null | undefined }) {
   return value === null || value === undefined ? (
@@ -39,6 +40,10 @@ export function LiveStats({ needed }: { needed: NeededSignatures }) {
         sx={{
           display: 'grid',
           gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' },
+          // Two a row in Home's side column (Full window on a wide screen), as on a phone.
+          [IN_HOME_SIDE]: {
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          },
           gap: 1.5,
         }}
       >

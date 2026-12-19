@@ -12,7 +12,7 @@ import { Box, Button, Typography } from '@mui/material';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import { useTheme } from '@mui/material/styles';
 import { Section } from '../../components/common/Section';
-import { CARD_COLUMN } from '../../components/layout/flowColumns';
+import { CARD_COLUMN, panelFlex } from '../../components/layout/flowColumns';
 import {
   CardSkeleton,
   EmptyState,
@@ -43,6 +43,7 @@ export default function AdminPollsSection({
   onAsk,
   hideVoted = false,
   onShowVoted,
+  panel = false,
 }: {
   /** The signed-in Minter Admin. */
   author: PollAuthor;
@@ -52,6 +53,8 @@ export default function AdminPollsSection({
   hideVoted?: boolean;
   /** Turn hiding off (the note's Show them). */
   onShowVoted?: () => void;
+  /** In a row of panels (Decisions, flowColumns.ts → panelRow): sized by its polls. */
+  panel?: boolean;
 }) {
   const { query, views, pending, signers, undecrypted, retry } = useAdminPolls(author.address);
   const now = useNow(60_000);
@@ -84,7 +87,7 @@ export default function AdminPollsSection({
     />
   );
 
-  return (
+  const section = (
     <Section
       title="Minter Admin polls"
       count={open?.length}
@@ -92,8 +95,9 @@ export default function AdminPollsSection({
       icon={<SECTION_ICON.polls />}
       id={ADMIN_POLLS_SECTION_ID}
       flow={CARD_COLUMN}
+      cards={shown.length}
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: '80ch' }}>
         Questions for the Minter Admins. Questions, votes and comments here are encrypted to the
         Minter Admins: only Minter Admins can read them. {ADVISORY}
       </Typography>
@@ -174,4 +178,5 @@ export default function AdminPollsSection({
       />
     </Section>
   );
+  return panel ? <Box sx={panelFlex(shown.length)}>{section}</Box> : section;
 }

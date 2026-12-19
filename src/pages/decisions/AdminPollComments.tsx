@@ -1,7 +1,7 @@
 /**
  * A Minter Admin poll's comments, once opened (loaded on demand by the poll
  * card): the same thread as public comments (newest first, 20 at a time,
- * replies one level deep, edit, delete and mute on this device), but every
+ * each reply under what it answers, edit, delete and mute on this device), but every
  * comment is encrypted to the Minter Admins and decrypted here with the
  * viewer's key. Comments the viewer can't read come from a share when one
  * carried them, and are left out otherwise (saying how many). No hiding:
@@ -10,12 +10,22 @@
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Box, Button, Typography } from '@mui/material';
-import { CommentReplies, ReplyComposerBox } from '../../components/comments/CommentReplies';
+import { ReplyComposerBox } from '../../components/comments/CommentReplies';
+import { CommentTree, type TreeItem } from '../../components/comments/CommentTree';
+import { useReplyFolds } from '../../components/comments/replyFolds';
 import { CommentItem, type CommentViewer } from '../../components/comments/CommentItem';
 import { Composer } from '../../components/comments/CommentsPanel';
+import { goToComment } from '../../components/comments/commentLinkState';
+import { CommentNavContext, useCommentNavValue } from '../../components/comments/commentNav';
 import { ErrorState, ListSkeleton } from '../../components/common/states';
 import { commentTextProblems } from '../../data/commentRecords';
-import { buildThreads, type CommentView, type OptimisticComment } from '../../data/commentThread';
+import {
+  buildThreads,
+  repliesByComment,
+  replyTree,
+  type CommentView,
+  type OptimisticComment,
+} from '../../data/commentThread';
 import {
   POLL_COMMENTS_PAGE,
   loadPollThread,
@@ -23,6 +33,7 @@ import {
   type ThreadBody,
 } from '../../data/adminPolls';
 import { useQuery } from '../../hooks/useQuery';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { pollThreadSources, toCommentRecord } from '../../rules/adminPolls';
 import { setPendingPollComment, usePendingPollWrites } from '../../state/adminPolls';
 import { useMutedNames } from '../../state/comments';
@@ -68,8 +79,8 @@ type Dialog =
 
 interface Inline {
   mode: 'reply' | 'edit';
+  /** The comment answered (the reply is written right under it) or edited. */
   comment: CommentView;
-  thread: string;
   text: string;
   error: string | null;
 }
@@ -213,7 +224,7 @@ export default function AdminPollComments({
     setInline(null);
   };
 
-  const publish = (onStage: (stage: WriteStage) => void) => {
+  const publishNow = (onStage: (stage: WriteStage) => void) => {
     if (!dialog || dialog.kind !== 'publish')
       return Promise.resolve({
         outcome: { status: 'blocked' as const, reason: 'Nothing to publish.' },
@@ -236,12 +247,41 @@ export default function AdminPollComments({
     );
   };
 
+  // A comment or reply just published: the thread goes to it once the dialog closes.
+  const reduced = useReducedMotion();
+  const scopeRef = useRef<HTMLDivElement | null>(null);
+  const sent = useRef<string | null>(null);
+  const publish = (onStage: (stage: WriteStage) => void) =>
+    publishNow(onStage).then((result) => {
+      if (dialog?.kind === 'publish' && dialog.mode !== 'edit' && result.outcome.status === 'sent')
+        sent.current = result.identifier || null;
+      return result;
+    });
+  const goToSent = () => {
+    const identifier = sent.current;
+    sent.current = null;
+    if (!identifier) return null;
+    const element =
+      [...(scopeRef.current?.querySelectorAll<HTMLElement>('[data-comment]') ?? [])].find(
+        (el) => el.dataset.comment === identifier
+      ) ?? null;
+    if (element) goToComment(element, reduced);
+    return element;
+  };
+  const replyMap = useMemo(() => repliesByComment(threads ?? []), [threads]);
+  const nav = useCommentNavValue(scopeRef, replyMap);
+  const trees = useMemo(() => threads?.map((t) => replyTree(t)) ?? null, [threads]);
+  const folds = useReplyFolds();
+
   const about = dialog && dialog.kind === 'delete' ? dialog.comment : dialog?.about;
   const returnFocus = () =>
     about ? document.querySelector<HTMLElement>(`[data-comment="${about.identifier}"]`) : null;
 
-  const reply = (thread: string) => (c: CommentView) =>
-    setInline({ mode: 'reply', comment: c, thread, text: '', error: null });
+  const reply = (c: CommentView) => {
+    // Its replies show, so the new one can be gone to once sent.
+    folds.reveal([c.ref]);
+    setInline({ mode: 'reply', comment: c, text: '', error: null });
+  };
   // Each Minter Admin's vote, for the badge next to their comments.
   const answers: AnswerBadges = new Map(
     view.votes.flatMap((v) => {
@@ -258,8 +298,7 @@ export default function AdminPollComments({
   );
   const handlers = {
     answers,
-    onEdit: (c: CommentView) =>
-      setInline({ mode: 'edit', comment: c, thread: '', text: c.text, error: null }),
+    onEdit: (c: CommentView) => setInline({ mode: 'edit', comment: c, text: c.text, error: null }),
     onDelete: (c: CommentView) => openDialog({ kind: 'delete', comment: c }),
     onHide: () => undefined,
     onMute: (name: string, mute: boolean) => {
@@ -302,6 +341,40 @@ export default function AdminPollComments({
   } else {
     const now = Date.now();
     const unread = rows.filter((r) => !loaded?.has(r.ref)).length;
+    // The reply being written goes right under the comment it answers.
+    const replyBox = (c: CommentView, nested: boolean) =>
+      inline?.mode === 'reply' && inline.comment.ref === c.ref ? (
+        <ReplyComposerBox nested={nested}>
+          <Composer
+            label={`Reply to ${inline.comment.name}`}
+            value={inline.text}
+            error={inline.error}
+            onChange={(text) => setInline({ ...inline, text })}
+            onSubmit={submitInline}
+            onCancel={cancelInline}
+            submitLabel="Post reply"
+            autoFocus
+          />
+        </ReplyComposerBox>
+      ) : undefined;
+    const item = ({ comment: c, level, quote, fold, children }: TreeItem) => (
+      <CommentItem
+        key={c.ref}
+        comment={c}
+        viewer={viewer}
+        now={now}
+        isReply={level > 0}
+        quote={quote}
+        fold={fold ?? undefined}
+        editor={editorFor(c)}
+        composer={replyBox(c, level > 0)}
+        onReply={author.name ? reply : undefined}
+        pendingText={PENDING_TEXT}
+        {...handlers}
+      >
+        {children}
+      </CommentItem>
+    );
     list = (
       <>
         <Box
@@ -310,54 +383,9 @@ export default function AdminPollComments({
           aria-label={`Comments on ${label}, newest first`}
           sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
         >
-          {threads.map((t) => {
-            const replying =
-              inline?.mode === 'reply' && inline.thread === t.comment.ref ? inline : null;
-            return (
-              <CommentItem
-                key={t.comment.ref}
-                comment={t.comment}
-                viewer={viewer}
-                now={now}
-                editor={editorFor(t.comment)}
-                onReply={author.name ? reply(t.comment.ref) : undefined}
-                pendingText={PENDING_TEXT}
-                {...handlers}
-              >
-                {t.replies.length ? (
-                  <CommentReplies name={t.comment.name}>
-                    {t.replies.map((r) => (
-                      <CommentItem
-                        key={r.ref}
-                        comment={r}
-                        viewer={viewer}
-                        now={now}
-                        isReply
-                        editor={editorFor(r)}
-                        onReply={author.name ? reply(t.comment.ref) : undefined}
-                        pendingText={PENDING_TEXT}
-                        {...handlers}
-                      />
-                    ))}
-                  </CommentReplies>
-                ) : null}
-                {replying ? (
-                  <ReplyComposerBox>
-                    <Composer
-                      label={`Reply to ${replying.comment.name}`}
-                      value={replying.text}
-                      error={replying.error}
-                      onChange={(text) => setInline({ ...replying, text })}
-                      onSubmit={submitInline}
-                      onCancel={cancelInline}
-                      submitLabel="Post reply"
-                      autoFocus
-                    />
-                  </ReplyComposerBox>
-                ) : null}
-              </CommentItem>
-            );
-          })}
+          {(trees ?? []).map((tree) => (
+            <CommentTree key={tree.comment.ref} node={tree} folds={folds} item={item} />
+          ))}
         </Box>
         {sources.unreadable ? (
           <Typography variant="body2" color="text.secondary">
@@ -386,29 +414,32 @@ export default function AdminPollComments({
   return (
     <Box
       id={id}
+      ref={scopeRef}
       role="region"
       aria-label={`Comments on ${label}`}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 0.5, minWidth: 0 }}
     >
-      {author.name ? (
-        <Composer
-          label="Write a comment"
-          value={draft}
-          error={draftError}
-          onChange={(text) => {
-            setDraft(text);
-            if (draftError) setDraftError(null);
-          }}
-          onSubmit={submitDraft}
-          submitLabel="Post"
-          hint={`Encrypted to the Minter Admins, under your name ${author.name}.`}
-        />
-      ) : (
-        <Typography variant="body2" color="text.secondary">
-          Commenting needs a registered name: comments are published under it.
-        </Typography>
-      )}
-      {list}
+      <CommentNavContext.Provider value={nav}>
+        {author.name ? (
+          <Composer
+            label="Write a comment"
+            value={draft}
+            error={draftError}
+            onChange={(text) => {
+              setDraft(text);
+              if (draftError) setDraftError(null);
+            }}
+            onSubmit={submitDraft}
+            submitLabel="Post"
+            hint={`Encrypted to the Minter Admins, under your name ${author.name}.`}
+          />
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            Commenting needs a registered name: comments are published under it.
+          </Typography>
+        )}
+        {list}
+      </CommentNavContext.Provider>
       <Box role="status" aria-live="polite" className="qmp-visually-hidden">
         {said}
       </Box>
@@ -424,6 +455,7 @@ export default function AdminPollComments({
           admins={admins}
           publish={publish}
           returnFocus={returnFocus}
+          focusAfterClose={goToSent}
           onSent={() => {
             if (dialog.mode === 'post') setDraft('');
             else setInline(null);

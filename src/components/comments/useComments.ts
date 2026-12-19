@@ -6,6 +6,9 @@
  * counted apart ("· 9 earlier"; Simon, 2026-11-24).
  * A Minter Admin's count adds the comments for the Minter Admins only, the
  * same way (their own shared list, data/adminNotes.ts); nobody else reads it.
+ * Beside it, how many came since the viewer last opened them
+ * (data/commentsSeen.ts): others' comments, not muted names' (a Minter
+ * Admin's hide is only known once the thread is read).
  */
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -28,9 +31,11 @@ import {
   type CommentRow,
   type CommentTarget,
 } from '../../data/commentThread';
+import { useCommentsSeen } from '../../data/commentsSeen';
 import { useQuery } from '../../hooks/useQuery';
 import { useViewerIsAdmin } from '../../hooks/useViewerIsAdmin';
-import { useOptimisticComments } from '../../state/comments';
+import { useMutedNames, useOptimisticComments } from '../../state/comments';
+import { signerOf, useSession } from '../../state/session';
 
 /** True once `node` comes within 200 px of the screen (and stays true). */
 export function useInView(node: Element | null): boolean {
@@ -111,6 +116,8 @@ export interface CommentCount {
   count: number;
   /** From the nominee's earlier nominations (target.earlier). */
   earlier: number;
+  /** This round's posted by others since the viewer last opened them (0 signed out). */
+  fresh: number;
 }
 
 /**
@@ -133,6 +140,11 @@ export function useCommentCount(
   const adminRows = useAdminCommentRows(target, { nearScreen, open, enabled: isAdmin });
   const keys = useMemo(() => searchKeys(target), [target]);
   const optimistic = useOptimisticComments(keys);
+  const session = useSession();
+  const ownKeys = useMemo(() => target.keys.map((span) => span.key), [target]);
+  const seenAt = useCommentsSeen(signerOf(session)?.address ?? null, ownKeys);
+  const { muted } = useMutedNames();
+  const ownName = session.name;
   return useMemo(() => {
     const rows =
       useOwn && own.data
@@ -145,6 +157,12 @@ export function useCommentCount(
     const all = adminRows ? [...rows, ...adminRows] : rows;
     const listed = new Set(all.map((r) => r.ref));
     const earlier = all.filter((r) => r.earlier).length;
+    const fresh =
+      seenAt === null
+        ? 0
+        : all.filter(
+            (r) => !r.earlier && r.postedAt > seenAt && r.name !== ownName && !muted.has(r.name)
+          ).length;
     // What this device just posted goes under this round.
     return {
       count:
@@ -152,6 +170,19 @@ export function useCommentCount(
         earlier +
         optimistic.comments.filter((o) => !listed.has(o.ref) && (isAdmin || !o.adminOnly)).length,
       earlier,
+      fresh,
     };
-  }, [useOwn, own.data, covered, index.data, target, adminRows, isAdmin, optimistic.comments]);
+  }, [
+    useOwn,
+    own.data,
+    covered,
+    index.data,
+    target,
+    adminRows,
+    isAdmin,
+    optimistic.comments,
+    seenAt,
+    ownName,
+    muted,
+  ]);
 }

@@ -66,9 +66,9 @@ describe('a Minter Admin', () => {
     expect(await within(panel).findByText(notes.texts.concern, {}, T)).toBeVisible();
     const concern = commentLi(notes.ids.concern)!;
     expect(within(concern).getByText('Minter Admins only')).toBeVisible();
-    // A reply to Admin C's public comment sits under it, with its quote.
+    // A reply to Admin C's public comment sits under it.
     const checked = await waitFor(() => commentLi(notes.ids.checked) ?? Promise.reject());
-    expect(within(checked).getByText('Replying to', { exact: false })).toBeVisible();
+    expect(checked.closest('ul')).toHaveAccessibleName('Replies to Admin C');
     expect(checked.closest('[data-thread-root]')).toHaveAttribute(
       'data-comment',
       expect.stringContaining('-bob002')

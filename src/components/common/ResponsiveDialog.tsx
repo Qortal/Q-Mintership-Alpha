@@ -7,7 +7,8 @@
  * Focus comes back when it closes, even when the button that opened it is
  * gone (Sign turns into "Signed ✓", Accept into "Sending…"): then to the
  * card or section that held it, or to `returnFocus()`, never to <body>;
- * also when its parent stops rendering it instead of closing it.
+ * also when its parent stops rendering it instead of closing it. What the
+ * dialog made (a comment just published) can take it first (`focusAfterClose`).
  */
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
@@ -40,6 +41,11 @@ export interface ResponsiveDialogProps {
   describedBy?: string;
   /** Where focus goes on close when the opener and its card are gone. */
   returnFocus?: () => HTMLElement | null;
+  /**
+   * Where focus goes on close before the opener: what the dialog made, such
+   * as a comment just published. Null: the opener, as usual.
+   */
+  focusAfterClose?: () => HTMLElement | null;
 }
 
 /** A tall dialog's height on wider layouts. */
@@ -65,6 +71,7 @@ export function ResponsiveDialog({
   tall = false,
   describedBy,
   returnFocus,
+  focusAfterClose,
 }: ResponsiveDialogProps) {
   const phone = usePhoneLayout() || fullScreen;
   const compactTitle = useLandscapeFrame() && phone;
@@ -116,6 +123,11 @@ export function ResponsiveDialog({
       return;
     const { element, anchor } = opener.current;
     opener.current = { element: null, anchor: null };
+    const made = focusAfterClose?.();
+    if (made?.isConnected) {
+      focusBack(made);
+      return;
+    }
     if (element?.isConnected) {
       element.focus({ preventScroll: true });
       // Still there but disabled (e.g. "Sending…"): it can't take focus, so go on below.

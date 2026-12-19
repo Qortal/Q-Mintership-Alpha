@@ -163,7 +163,7 @@ describe('CommentsSection', () => {
     );
   });
 
-  it('opens the thread: newest first, replies, deleted, edited and hidden', async () => {
+  it('opens the thread: by latest activity, replies, deleted, edited and hidden', async () => {
     const user = userEvent.setup();
     const { ids } = await show('learner');
     await user.click(await toggle());
@@ -171,12 +171,16 @@ describe('CommentsSection', () => {
     expect(
       await within(panel).findByText(/Wren helped me set up my node/, { selector: 'p' })
     ).toBeVisible();
-    const list = within(panel).getByRole('list', { name: `Comments on ${LABEL}, newest first` });
+    const list = within(panel).getByRole('list', {
+      name: `Comments on ${LABEL}, threads with the latest activity first`,
+    });
     // Top level: the hidden one (folded), Member 7, Lou Left, Member 3 (deleted).
     expect(within(commentLi(ids.spam)).getByText('Hidden by a Minter Admin.')).toBeVisible();
     expect(within(commentLi(ids.spam)).queryByText(/Cheap QORT/)).toBeNull();
     const replies = within(list).getByRole('list', { name: 'Replies to Member 7' });
-    expect(within(replies).getByText('Replying to Nora Nominator')).toBeVisible();
+    // Zoë answered Nora's reply: hers sits under it, in a list of its own.
+    const toNora = within(replies).getByRole('list', { name: 'Replies to Nora Nominator' });
+    expect(within(toNora).getByText(/Thanks for the link/, { selector: 'p' })).toBeVisible();
     expect(
       within(replies).getByRole('link', {
         name: 'qortal://WEBSITE/WrenNodeGuide (opens in a new tab)',
@@ -191,23 +195,33 @@ describe('CommentsSection', () => {
     expect(within(panel).getByRole('textbox', { name: 'Write a comment' })).toBeVisible();
   });
 
-  it('each reply quotes the comment it answers, and the quote goes to that comment', async () => {
+  it('a reply sits under what it answers; by time it quotes it, and the quote goes there', async () => {
     const user = userEvent.setup();
     const { ids } = await show('learner');
     await user.click(await toggle());
     const panel = await region();
     const replies = await within(panel).findByRole('list', { name: 'Replies to Member 7' });
-    const quotes = await within(replies).findAllByRole('button', { name: /^Replying to / });
-    expect(quotes.map((q) => q.textContent)).toEqual([
-      'Replying to Member 7Wren helped me set up my node last month. Patient, clear, and they checked back a week later to see it was still minting.(go to that comment)',
-      'Replying to Nora NominatorSame experience here. Their node guide is worth a read: qortal://WEBSITE/WrenNodeGuide(go to that comment)',
+    // In threads each reply is right under what it answers: nothing to quote.
+    expect(within(replies).queryByRole('button', { name: /^Replying to / })).toBeNull();
+    expect(
+      within(replies).getByRole('list', { name: 'Replies to Nora Nominator' })
+    ).toContainElement(commentLi(ids.thanks));
+    await user.click(
+      within(panel).getByRole('button', { name: 'Oldest first, every comment and reply' })
+    );
+    // Nora answered Member 7, and Zoë answered Nora.
+    const quoteIn = (identifier: string) =>
+      within(commentLi(identifier)).getByRole('button', { name: /^Replying to / });
+    await waitFor(() => quoteIn(ids.thanks));
+    expect([quoteIn(ids.sameHere), quoteIn(ids.thanks)].map((q) => q.textContent)).toEqual([
+      'Replying to Member 7 · 1 day 2 hours agoWren helped me set up my node last month. Patient, clear, and they checked back a week later to see it was still minting.(go to that comment)',
+      'Replying to Nora Nominator · 20 hours agoSame experience here. Their node guide is worth a read: qortal://WEBSITE/WrenNodeGuide(go to that comment)',
     ]);
-    // Zoë answered Nora's reply: the quote goes there, in the same thread.
-    await user.click(quotes[1]);
+    await user.click(quoteIn(ids.thanks));
     const nora = commentLi(ids.sameHere);
     expect(nora).toHaveFocus();
     expect(nora).toHaveAttribute('data-flash', 'true');
-    await user.click(quotes[0]);
+    await user.click(quoteIn(ids.sameHere));
     expect(commentLi(ids.helped)).toHaveFocus();
   });
 
@@ -350,6 +364,40 @@ describe('CommentsSection', () => {
     expect(await screen.findByRole('textbox', { name: 'Reply to Wren Waiting' })).toHaveValue(
       'Good to know.'
     );
+  });
+
+  // Minter Admins, 2026-12-19: in a thread of 70 replies, a reply didn't show "until i press the
+  // reply link again": it was written and listed at the thread's foot, far below what it answered.
+  it('writes a reply right under the comment it answers, and goes to it once published', async () => {
+    const user = userEvent.setup();
+    const { ids } = await show('nominator', { open: true });
+    await region();
+    const wren = await waitFor(() => commentLi(ids.answer) ?? Promise.reject(new Error('not yet')));
+    await user.click(within(wren).getByRole('button', { name: 'Reply to Wren Waiting' }));
+    const box = within(wren).getByRole('textbox', { name: 'Reply to Wren Waiting' });
+    await user.type(box, 'Good to hear it has stayed online.');
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', (r: Record<string, unknown>) => ({
+      type: 'ARBITRARY',
+      signature: 'S',
+      identifier: r.identifier,
+    }));
+    await user.click(within(wren).getByRole('button', { name: 'Post reply' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Post your reply' });
+    await user.click(within(dialog).getByRole('button', { name: 'Continue to Hub' }));
+    await within(dialog).findByText('Reply published', {}, { timeout: 4000 });
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    const reply = await waitFor(() => {
+      const li = screen.getByText('Good to hear it has stayed online.').closest('li');
+      return li ?? Promise.reject(new Error('not shown yet'));
+    });
+    await waitFor(() => expect(reply).toHaveFocus());
+    expect(reply).toHaveAttribute('data-flash', 'true');
+    expect(within(reply).getByText(/Publishing… everyone sees it/)).toBeVisible();
+    // Under Wren's reply, in a list of its own: no quote needed.
+    expect(within(wren).getByRole('list', { name: 'Replies to Wren Waiting' })).toContainElement(
+      reply
+    );
+    expect(within(reply).queryByRole('button', { name: /^Replying to/ })).toBeNull();
   });
 
   it('Cancel on a reply puts focus back on the comment it answered', async () => {

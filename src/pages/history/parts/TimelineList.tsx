@@ -39,7 +39,7 @@ import { OUTCOME_LABEL, type TimelineEvent, type TimelineKind } from '../../../d
 import { PersonChip, PersonInline } from '../../../components/common/Person';
 import { ExpandChevron } from '../../../components/common/ExpandChevron';
 import { SmoothReveal } from '../../../components/common/SmoothReveal';
-import { flowColumns, SECTION_COLUMN } from '../../../components/layout/flowColumns';
+import { CARD_MAX, flowColumns, SECTION_COLUMN } from '../../../components/layout/flowColumns';
 import { alikeEvents } from './alikeEvents';
 import { ToneChip } from '../../../components/common/Section';
 import { useDecisionSubject } from '../../../hooks/useDecisionSubject';
@@ -609,8 +609,13 @@ export function TimelineList({
     />
   );
   return (
-    // A month under another; side by side in Full window on a big screen, newest first.
-    <Box aria-label={label} role="group" sx={{ ...flowColumns(SECTION_COLUMN), gap: 1 }}>
+    // A month under another; side by side in Full window on a big screen, newest first, and
+    // never more columns than months, so two months share the row (crowetic, 2026-12-19).
+    <Box
+      aria-label={label}
+      role="group"
+      sx={{ ...flowColumns(SECTION_COLUMN, { cards: months.length, max: CARD_MAX }), gap: 1 }}
+    >
       {months.map(({ month, items: list }) => (
         <Box key={month} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           <Typography

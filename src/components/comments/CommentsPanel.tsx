@@ -24,10 +24,12 @@
  * threads by latest activity, or every comment and reply by time), what was
  * posted since they last opened these comments is marked New with Next new
  * to go through it, and replies and the comments they answer lead to each
- * other (commentNav.ts). Threads keep their places while the section is open,
- * so nothing moves under the reader; a new comment goes first. A reply is
- * written right under the comment it answers, and once published the list
- * goes to it (before, it could land far below, out of sight).
+ * other (commentNav.ts). In threads each reply sits under what it answers,
+ * and a comment's "N replies" hides or shows its branch (CommentTree).
+ * Threads keep their places while the section is open, so nothing moves
+ * under the reader; a new comment goes first. A reply is written right under
+ * the comment it answers, and once published the list goes to it (before, it
+ * could land far below, out of sight).
  */
 import {
   useEffect,
@@ -62,11 +64,15 @@ import {
   type CommentThreadData,
 } from '../../data/comments';
 import {
+  ancestorsOf,
   buildThreads,
   byActivity,
   inTimeOrder,
   repliesByComment,
+  replyTree,
   searchKeys,
+  treeOrder,
+  treeParents,
   type CommentOrder,
   type CommentTarget,
   type CommentThread,
@@ -95,7 +101,9 @@ import {
   PublishCommentDialog,
   type PublishMode,
 } from './CommentDialogs';
-import { CommentReplies, ReplyComposerBox } from './CommentReplies';
+import { ReplyComposerBox } from './CommentReplies';
+import { CommentTree, type TreeItem } from './CommentTree';
+import { useReplyFolds } from './replyFolds';
 import { AddImageButton, ComposerImages, type ImageOwner } from './ComposerImages';
 import { draftImagesProblem, useDraftImages, type DraftImages } from './useDraftImages';
 import { CommentItem, type CommentViewer } from './CommentItem';
@@ -242,12 +250,15 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     () => (threads && order !== 'activity' ? inTimeOrder(threads, order) : null),
     [threads, order]
   );
+  // In threads, each reply under what it answers.
+  const trees = useMemo(() => ordered?.map((t) => replyTree(t)) ?? null, [ordered]);
+  const earlierTrees = useMemo(
+    () => earlierThreads?.map((t) => replyTree(t)) ?? null,
+    [earlierThreads]
+  );
   // What the list shows at its top level, and every comment in the order shown.
   const topLevel = useMemo(() => flat ?? ordered?.map((t) => t.comment) ?? [], [flat, ordered]);
-  const shown = useMemo(
-    () => flat ?? ordered?.flatMap((t) => [t.comment, ...t.replies]) ?? [],
-    [flat, ordered]
-  );
+  const shown = useMemo(() => flat ?? trees?.flatMap((t) => treeOrder(t)) ?? [], [flat, trees]);
 
   // New since the viewer last opened these comments: the time seen is taken once, when they
   // show, and kept while open (what arrives meanwhile is new too); then they count as seen.
@@ -289,12 +300,27 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     [threads, earlierThreads]
   );
   const nav = useCommentNavValue(scopeRef, replyMap);
+  // Branches hidden with their "N replies"; going to a comment in one shows it first.
+  const folds = useReplyFolds();
+  const parents = useMemo(
+    () => treeParents([...(trees ?? []), ...(earlierTrees ?? [])]),
+    [trees, earlierTrees]
+  );
+  const goAfterShowing = useRef<string | null>(null);
+  useEffect(() => {
+    const ref = goAfterShowing.current;
+    if (!ref) return;
+    goAfterShowing.current = null;
+    nav.goTo(ref);
+  });
   const [newAt, setNewAt] = useState(-1);
   const nextNew = () => {
     if (!newList.length) return;
     const at = newAt + 1 < newList.length ? newAt + 1 : 0;
     setNewAt(at);
-    nav.goTo(newList[at].ref);
+    const ref = newList[at].ref;
+    if (folds.reveal(ancestorsOf(parents, ref))) goAfterShowing.current = ref;
+    else nav.goTo(ref);
   };
   const pickOrder = (next: CommentOrder) => {
     chooseOrder(next);
@@ -318,10 +344,18 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     const target = [...document.querySelectorAll<HTMLElement>('[data-comment]')].find(
       (el) => el.dataset.comment === linked
     );
-    if (!target) return;
+    if (!target) {
+      // In a branch someone hid: shown, then gone to on the next pass.
+      const view = [
+        ...shown,
+        ...(earlierThreads ?? []).flatMap((t) => [t.comment, ...t.replies]),
+      ].find((v) => v.identifier === linked);
+      if (view) folds.reveal(ancestorsOf(parents, view.ref));
+      return;
+    }
     wentTo.current = linked;
     goToComment(target, reduced);
-  }, [linked, threads, earlierThreads, reduced]);
+  }, [linked, threads, earlierThreads, reduced, shown, folds, parents]);
 
   const shownBefore = useRef<Set<string> | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -524,6 +558,8 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
 
   // A reply to one for the Minter Admins is one too; otherwise a Minter Admin picks.
   const startReply = (c: CommentView) => {
+    // Its replies show, so the new one can be gone to once sent.
+    folds.reveal([c.ref]);
     inlineImages.reset();
     setInline({
       mode: 'reply',
@@ -636,16 +672,19 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
           />
         </ReplyComposerBox>
       ) : undefined;
-    const item = (c: CommentView, isReply: boolean, children?: ReactNode) => (
+    const item = ({ comment: c, level, quote, fold, children }: TreeItem, replyLinks = false) => (
       <CommentItem
         key={c.ref}
         comment={c}
         viewer={viewer}
         now={now}
-        isReply={isReply}
+        isReply={level > 0}
+        quote={quote}
+        fold={fold ?? undefined}
+        replyLinks={replyLinks}
         isNew={newRefs.has(c.ref)}
         editor={editorFor(c)}
-        composer={replyBox(c, isReply)}
+        composer={replyBox(c, level > 0)}
         onReply={author ? startReply : undefined}
         {...itemHandlers}
       >
@@ -680,18 +719,18 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
           sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
         >
           {flat
-            ? flat.map((c) => item(c, false))
-            : (ordered ?? []).map((t) =>
-                item(
-                  t.comment,
-                  false,
-                  t.replies.length ? (
-                    <CommentReplies name={t.comment.name}>
-                      {t.replies.map((r) => item(r, true))}
-                    </CommentReplies>
-                  ) : null
-                )
-              )}
+            ? flat.map((c) =>
+                item({ comment: c, level: 0, quote: true, fold: null, children: null }, true)
+              )
+            : (trees ?? []).map((tree) => (
+                <CommentTree
+                  key={tree.comment.ref}
+                  node={tree}
+                  folds={folds}
+                  isNew={(ref) => newRefs.has(ref)}
+                  item={(args) => item(args)}
+                />
+              ))}
         </Box>
         {data.truncated || adminData?.truncated ? <TruncatedNote what="the comments" /> : null}
         {lockedCount ? (
@@ -777,31 +816,27 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
                       gap: 1,
                     }}
                   >
-                    {(earlierThreads ?? []).map((t) => (
-                      <CommentItem
-                        key={t.comment.ref}
-                        comment={t.comment}
-                        viewer={viewer}
-                        now={Date.now()}
-                        editor={editorFor(t.comment)}
-                        {...itemHandlers}
-                      >
-                        {t.replies.length ? (
-                          <CommentReplies name={t.comment.name}>
-                            {t.replies.map((r) => (
-                              <CommentItem
-                                key={r.ref}
-                                comment={r}
-                                viewer={viewer}
-                                now={Date.now()}
-                                isReply
-                                editor={editorFor(r)}
-                                {...itemHandlers}
-                              />
-                            ))}
-                          </CommentReplies>
-                        ) : null}
-                      </CommentItem>
+                    {(earlierTrees ?? []).map((tree) => (
+                      <CommentTree
+                        key={tree.comment.ref}
+                        node={tree}
+                        folds={folds}
+                        item={({ comment: c, level, quote, fold, children }) => (
+                          <CommentItem
+                            key={c.ref}
+                            comment={c}
+                            viewer={viewer}
+                            now={Date.now()}
+                            isReply={level > 0}
+                            quote={quote}
+                            fold={fold ?? undefined}
+                            editor={editorFor(c)}
+                            {...itemHandlers}
+                          >
+                            {children}
+                          </CommentItem>
+                        )}
+                      />
                     ))}
                   </Box>
                 )}

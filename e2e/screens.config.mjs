@@ -1139,18 +1139,31 @@ export default {
         await page.waitForTimeout(300);
       },
     },
-    // A comment's replies, listed to go to one (a sheet on phones).
+    // In threads, a comment's replies button hides its branch (here Member 7's).
     {
-      key: 'comments-replies',
+      key: 'comments-replies-hidden',
       path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
-      overlay: true,
+      after: async (page) => {
+        await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
+        const fold = page.getByRole('button', { name: '2 replies to Member 7' });
+        await fold.click({ timeout: 4000 });
+        await fold.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(300);
+      },
+    },
+    // Newest first: a comment's replies show under it as short lines, each going to the reply.
+    {
+      key: 'comments-replies-newest',
+      path: `/explorer/account/${ADDR.nominatedWaiting}/mintership?as=nominator`,
       after: async (page) => {
         await comments(WREN_COMMENTS, 'Wren helped me set up my node')(page);
         await page
-          .getByRole('button', { name: '1 reply to Lou Left: pick one to go to it' })
+          .getByRole('button', { name: 'Newest first, every comment and reply' })
           .click({ timeout: 4000 });
-        await page.locator('[role="menu"], .MuiDrawer-paper').first().waitFor({ timeout: 4000 });
-        await page.waitForTimeout(400);
+        const button = page.getByRole('button', { name: '1 reply to Member 7' });
+        await button.click({ timeout: 4000 });
+        await button.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(300);
       },
     },
     // A reply is written right under the comment it answers, here a reply in a thread.

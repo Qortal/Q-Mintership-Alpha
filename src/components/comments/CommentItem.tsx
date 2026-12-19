@@ -9,14 +9,17 @@
  * the nominee's earlier nomination is marked so (EarlierTag), in the place
  * of its writer's answer on this one.
  *
- * A reply quotes the comment it answers, with when that was posted; the
- * quote goes to it, and a comment with answers lists them under "N replies"
- * (RepliesMenu), so a long thread can be followed both ways; the comment
- * gone to offers Back (commentNav.ts). One posted since the viewer last
- * opened these comments is marked New. A reply being written shows right
- * under the comment it answers (`composer`).
+ * In a thread, replies sit under what they answer (CommentTree), and a
+ * comment's "N replies" hides or shows them (`fold`). A reply not shown right
+ * under what it answers (deep in a thread, or in a list by time) quotes it,
+ * with when that was posted, and the quote goes to it; in a list by time,
+ * "N replies" shows a comment's replies under it as short lines, each going
+ * to the reply (`replyLinks`). The comment gone to offers Back
+ * (commentNav.ts), so a long thread can be followed both ways. One posted
+ * since the viewer last opened these comments is marked New. A reply being
+ * written shows right under the comment it answers (`composer`).
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { alpha, Box, Button, ButtonBase, Typography, type ChipProps } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
 import ReplyOutlinedIcon from '@mui/icons-material/ReplyOutlined';
@@ -47,7 +50,8 @@ import {
 } from './answerBadges';
 import { goToComment } from './commentLinkState';
 import { useCommentNav } from './commentNav';
-import { RepliesMenu } from './RepliesMenu';
+import { RepliesButton, ReplyLinks } from './RepliesButton';
+import type { ReplyFold } from './replyFolds';
 import { EarlierTag } from './EarlierTag';
 import { MarkedName } from '../common/MarkedName';
 import { withMarkedName } from '../common/markedText';
@@ -73,8 +77,14 @@ export interface CommentItemProps {
   onDelete: (comment: CommentView) => void;
   onHide: (comment: CommentView, hide: boolean) => void;
   onMute: (name: string, mute: boolean) => void;
-  /** The replies, under a top-level comment. */
+  /** Its replies (CommentTree), while they show. */
   children?: ReactNode;
+  /** In a thread: its "N replies", hiding or showing its branch. */
+  fold?: ReplyFold;
+  /** In a list by time: "N replies" shows its replies under it, each going to the reply. */
+  replyLinks?: boolean;
+  /** Whether a reply quotes what it answers (not when shown right under it). Default true. */
+  quote?: boolean;
   /** A reply being written to this comment, shown right under it. */
   composer?: ReactNode;
   /** Posted since the viewer last opened these comments (data/commentsSeen.ts). */
@@ -252,7 +262,10 @@ export function CommentItem(props: CommentItemProps) {
   const folded = !c.pending && !c.deleted && !revealed && (c.hidden || (c.muted && !mine));
   const readable = c.status === 'shown' && !c.deleted && !folded;
   const isNew = Boolean(props.isNew) && !mine && !c.pending;
-  const directReplies = nav?.repliesOf(c.ref) ?? [];
+  const fold = props.fold;
+  const links = props.replyLinks && nav ? nav.repliesOf(c.ref) : [];
+  const [linksOpen, setLinksOpen] = useState(false);
+  const linksId = useId();
   const back = nav?.back?.at === c.ref ? nav.back : null;
   const canReply = readable && !editor && Boolean(props.onReply);
 
@@ -352,7 +365,7 @@ export function CommentItem(props: CommentItemProps) {
           {c.adminOnly ? <AdminsOnlyMark /> : null}
           {isNew ? <NewMark /> : null}
         </Box>
-        {c.replyToName ? <ReplyQuote comment={c} now={now} /> : null}
+        {c.replyToName && props.quote !== false ? <ReplyQuote comment={c} now={now} /> : null}
         <Box ref={bodyRef} tabIndex={-1} sx={{ outline: 'none', minWidth: 0 }}>
           {editor ? (
             editor
@@ -392,7 +405,7 @@ export function CommentItem(props: CommentItemProps) {
                 ? 'Publishing… the other Minter Admins see it once QDN has it.'
                 : 'Publishing… everyone sees it once QDN has it.')}
           </Muted>
-        ) : canReply || directReplies.length || back ? (
+        ) : canReply || fold || links.length || back ? (
           <Box
             sx={{
               display: 'flex',
@@ -413,14 +426,15 @@ export function CommentItem(props: CommentItemProps) {
                 Reply
               </Button>
             ) : null}
-            {directReplies.length && nav ? (
-              <RepliesMenu
-                comment={c}
-                replies={directReplies}
-                now={now}
-                onGo={(reply) =>
-                  nav.goTo(reply.ref, { ref: c.ref, label: `Back to ${c.name}’s comment` })
-                }
+            {fold ? (
+              <RepliesButton name={c.name} {...fold} />
+            ) : links.length ? (
+              <RepliesButton
+                name={c.name}
+                count={links.length}
+                open={linksOpen}
+                onToggle={() => setLinksOpen((open) => !open)}
+                controls={linksId}
               />
             ) : null}
             {back && nav ? (
@@ -434,6 +448,17 @@ export function CommentItem(props: CommentItemProps) {
               </Button>
             ) : null}
           </Box>
+        ) : null}
+        {links.length && linksOpen && nav ? (
+          <ReplyLinks
+            id={linksId}
+            name={c.name}
+            replies={links}
+            now={now}
+            onGo={(reply) =>
+              nav.goTo(reply.ref, { ref: c.ref, label: `Back to ${c.name}’s comment` })
+            }
+          />
         ) : null}
       </>
     );
@@ -454,10 +479,7 @@ export function CommentItem(props: CommentItemProps) {
         transition: theme.transitions.create('background-color'),
         // A comment (with its replies) in a subtle frame of its own; replies sit in its block.
         ...(isReply
-          ? // A new reply: a light wash within its thread's rail.
-            isNew
-            ? { mx: -1, px: 1, bgcolor: accentWash(theme, 0.08) }
-            : {}
+          ? {}
           : {
               px: { xs: 1.25, sm: 1.5 },
               border: 1,
@@ -473,7 +495,25 @@ export function CommentItem(props: CommentItemProps) {
         '&[data-flash="true"]': { bgcolor: accentWash(theme, 0.18) },
       })}
     >
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+      <Box
+        sx={(theme) => ({
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 1,
+          // A new reply: a light wash on its own row, out to the item's edges (not the replies
+          // under it, where washes would stack).
+          ...(isReply && isNew
+            ? {
+                mx: -1,
+                px: 1,
+                my: -1.25,
+                py: 1.25,
+                bgcolor: accentWash(theme, 0.08),
+                borderRadius: `${theme.shape.borderRadius}px`,
+              }
+            : {}),
+        })}
+      >
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
           {body}
         </Box>

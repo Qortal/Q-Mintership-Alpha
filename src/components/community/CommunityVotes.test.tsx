@@ -218,7 +218,9 @@ describe('community votes on the cards', () => {
     expect(member7[0]).toBeVisible();
     expect(within(comment(ids.thanks)).getByText('Voted Yes')).toBeVisible();
     expect(within(comment(ids.online)).getAllByText('Voted No')[0]).toBeVisible();
-    expect(within(comment(ids.sameHere)).queryByText(/^Voted/)).toBeNull();
+    // Nora's own row (Zoë's reply, with its badge, sits under it).
+    const nora = comment(ids.sameHere).firstElementChild as HTMLElement;
+    expect(within(nora).queryByText(/^Voted/)).toBeNull();
   });
 
   // Simon, 2026-11-13: a vote from Jonny's October round showed on his November

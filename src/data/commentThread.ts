@@ -5,9 +5,10 @@
  *   from before its first signature stay with it once Minter Admins sign);
  * - which QDN search rows are its comments;
  * - which Minter Admin hides count (the newest valid one per comment);
- * - the threads a viewer sees: newest first, replies one level deep (oldest
+ * - the threads a viewer sees: newest first, each with its replies (oldest
  *   first), deleted comments as "Deleted" in their place, hidden and muted
  *   ones collapsed, and the viewer's own just-published ones straight away;
+ *   and a thread as a tree, each reply under the one it answers;
  * - the orders a viewer picks from (Minter Admins, 2026-12-19: "Sort by
  *   newest replies or highlight them", "Date and time order would be great,
  *   even if the replies are to older messages"): threads by their latest
@@ -625,4 +626,90 @@ export function repliesByComment(threads: readonly CommentThread[]): Map<string,
     }
   for (const list of map.values()) list.sort((a, b) => a.postedAt - b.postedAt);
   return map;
+}
+
+/**
+ * A comment with the replies that answer it, each with its own (Simon,
+ * 2026-12-19: a comment's replies button should "hide or expand the
+ * replies"): the thread's first comment at the top, oldest first at each
+ * level.
+ */
+export interface ReplyNode {
+  comment: CommentView;
+  replies: ReplyNode[];
+}
+
+/**
+ * Levels of replies shown indented under what they answer; replies deeper
+ * than that are listed at the last level, oldest first, each quoting what it
+ * answers (narrow screens keep their width).
+ */
+export const NEST_LEVELS = 3;
+
+/** A thread as a tree: each reply under the comment or reply it answers (else under the first). */
+export function replyTree(thread: CommentThread): ReplyNode {
+  const root: ReplyNode = { comment: thread.comment, replies: [] };
+  const nodes = new Map<string, ReplyNode>([[thread.comment.ref, root]]);
+  const parentRef = new Map<string, string>();
+  for (const r of thread.replies) {
+    nodes.set(r.ref, { comment: r, replies: [] });
+    if (r.replyToRef && r.replyToRef !== r.ref) parentRef.set(r.ref, r.replyToRef);
+  }
+  // A parent that would lead back to the reply itself (never from buildThreads): the first comment.
+  const parentOf = (ref: string): ReplyNode => {
+    const parent = parentRef.get(ref);
+    const node = parent ? nodes.get(parent) : undefined;
+    if (!node) return root;
+    for (let at: string | undefined = parent, depth = 0; at; at = parentRef.get(at), depth++)
+      if (at === ref || depth > thread.replies.length) return root;
+    return node;
+  };
+  for (const r of thread.replies) parentOf(r.ref).replies.push(nodes.get(r.ref)!);
+  return root;
+}
+
+/** How many replies a branch holds, at every level. */
+export function branchSize(node: ReplyNode): number {
+  let size = 0;
+  for (const r of node.replies) size += 1 + branchSize(r);
+  return size;
+}
+
+/** Every reply in a branch, at every level, oldest first. */
+export function branchReplies(node: ReplyNode): CommentView[] {
+  const all: CommentView[] = [];
+  const walk = (n: ReplyNode) => {
+    for (const r of n.replies) {
+      all.push(r.comment);
+      walk(r);
+    }
+  };
+  walk(node);
+  return all.sort((a, b) => a.postedAt - b.postedAt);
+}
+
+/** A thread's comments in the order its tree shows them (`level`: the node's own). */
+export function treeOrder(node: ReplyNode, level = 0): CommentView[] {
+  if (level >= NEST_LEVELS) return [node.comment, ...branchReplies(node)];
+  return [node.comment, ...node.replies.flatMap((r) => treeOrder(r, level + 1))];
+}
+
+/** Each reply's ref → the ref of the comment or reply it sits under. */
+export function treeParents(trees: Iterable<ReplyNode>): Map<string, string> {
+  const parents = new Map<string, string>();
+  const walk = (n: ReplyNode) => {
+    for (const r of n.replies) {
+      parents.set(r.comment.ref, n.comment.ref);
+      walk(r);
+    }
+  };
+  for (const tree of trees) walk(tree);
+  return parents;
+}
+
+/** What `ref` sits under, nearest first. */
+export function ancestorsOf(parents: ReadonlyMap<string, string>, ref: string): string[] {
+  const chain: string[] = [];
+  for (let at = parents.get(ref); at && !chain.includes(at); at = parents.get(at)) chain.push(at);
+  return chain;
 }

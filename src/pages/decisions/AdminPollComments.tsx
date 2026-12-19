@@ -1,16 +1,18 @@
 /**
  * A Minter Admin poll's comments, once opened (loaded on demand by the poll
  * card): the same thread as public comments (newest first, 20 at a time,
- * replies one level deep, edit, delete and mute on this device), but every
+ * each reply under what it answers, edit, delete and mute on this device), but every
  * comment is encrypted to the Minter Admins and decrypted here with the
  * viewer's key. Comments the viewer can't read come from a share when one
  * carried them, and are left out otherwise (saying how many). No hiding:
  * only Minter Admins read these anyway. Refreshes every minute while open
  * and visible.
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Box, Button, Typography } from '@mui/material';
-import { CommentReplies, ReplyComposerBox } from '../../components/comments/CommentReplies';
+import { ReplyComposerBox } from '../../components/comments/CommentReplies';
+import { CommentTree, type TreeItem } from '../../components/comments/CommentTree';
+import { useReplyFolds } from '../../components/comments/replyFolds';
 import { CommentItem, type CommentViewer } from '../../components/comments/CommentItem';
 import { Composer } from '../../components/comments/CommentsPanel';
 import { goToComment } from '../../components/comments/commentLinkState';
@@ -20,6 +22,7 @@ import { commentTextProblems } from '../../data/commentRecords';
 import {
   buildThreads,
   repliesByComment,
+  replyTree,
   type CommentView,
   type OptimisticComment,
 } from '../../data/commentThread';
@@ -267,12 +270,18 @@ export default function AdminPollComments({
   };
   const replyMap = useMemo(() => repliesByComment(threads ?? []), [threads]);
   const nav = useCommentNavValue(scopeRef, replyMap);
+  const trees = useMemo(() => threads?.map((t) => replyTree(t)) ?? null, [threads]);
+  const folds = useReplyFolds();
 
   const about = dialog && dialog.kind === 'delete' ? dialog.comment : dialog?.about;
   const returnFocus = () =>
     about ? document.querySelector<HTMLElement>(`[data-comment="${about.identifier}"]`) : null;
 
-  const reply = (c: CommentView) => setInline({ mode: 'reply', comment: c, text: '', error: null });
+  const reply = (c: CommentView) => {
+    // Its replies show, so the new one can be gone to once sent.
+    folds.reveal([c.ref]);
+    setInline({ mode: 'reply', comment: c, text: '', error: null });
+  };
   // Each Minter Admin's vote, for the badge next to their comments.
   const answers: AnswerBadges = new Map(
     view.votes.flatMap((v) => {
@@ -348,15 +357,17 @@ export default function AdminPollComments({
           />
         </ReplyComposerBox>
       ) : undefined;
-    const item = (c: CommentView, isReply: boolean, children?: ReactNode) => (
+    const item = ({ comment: c, level, quote, fold, children }: TreeItem) => (
       <CommentItem
         key={c.ref}
         comment={c}
         viewer={viewer}
         now={now}
-        isReply={isReply}
+        isReply={level > 0}
+        quote={quote}
+        fold={fold ?? undefined}
         editor={editorFor(c)}
-        composer={replyBox(c, isReply)}
+        composer={replyBox(c, level > 0)}
         onReply={author.name ? reply : undefined}
         pendingText={PENDING_TEXT}
         {...handlers}
@@ -372,17 +383,9 @@ export default function AdminPollComments({
           aria-label={`Comments on ${label}, newest first`}
           sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
         >
-          {threads.map((t) =>
-            item(
-              t.comment,
-              false,
-              t.replies.length ? (
-                <CommentReplies name={t.comment.name}>
-                  {t.replies.map((r) => item(r, true))}
-                </CommentReplies>
-              ) : null
-            )
-          )}
+          {(trees ?? []).map((tree) => (
+            <CommentTree key={tree.comment.ref} node={tree} folds={folds} item={item} />
+          ))}
         </Box>
         {sources.unreadable ? (
           <Typography variant="body2" color="text.secondary">

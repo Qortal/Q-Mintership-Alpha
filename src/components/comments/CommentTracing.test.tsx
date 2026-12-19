@@ -105,16 +105,52 @@ describe('the order of the comments', () => {
 });
 
 describe('replies and what they answer lead to each other', () => {
-  it('a comment lists its replies and goes to one; Back returns', async () => {
+  // Simon, 2026-12-19: "I want this button to hide or expand the replies not show them as popup".
+  it('in threads, a comment’s replies button hides or shows its branch', async () => {
     const user = userEvent.setup();
     const ids = await show('learner', { open: true });
     await region();
     const member7 = await waitFor(() => commentLi(ids.helped) ?? Promise.reject(new Error('…')));
-    await user.click(
-      within(member7).getByRole('button', { name: '1 reply to Member 7: pick one to go to it' })
+    // Nora answered Member 7, and Zoë answered Nora: two in Member 7's branch.
+    const fold = within(member7).getByRole('button', { name: '2 replies to Member 7' });
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    const nora = commentLi(ids.sameHere);
+    const toNora = within(nora).getByRole('button', { name: '1 reply to Nora Nominator' });
+    await user.click(toNora);
+    expect(toNora).toHaveAttribute('aria-expanded', 'false');
+    expect(commentLi(ids.thanks)).toBeNull();
+    expect(nora).toBeInTheDocument();
+    await user.click(fold);
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(fold).toHaveFocus();
+    expect(commentLi(ids.sameHere)).toBeNull();
+    expect(within(member7).queryByRole('list', { name: 'Replies to Member 7' })).toBeNull();
+    // Shown again as they were: Nora's own replies still hidden.
+    await user.click(fold);
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    expect(fold).toHaveAttribute(
+      'aria-controls',
+      within(member7).getByRole('list', { name: 'Replies to Member 7' }).id
     );
-    const menu = await screen.findByRole('menu', { name: '1 reply to Member 7' });
-    await user.click(within(menu).getByRole('menuitem', { name: /Nora Nominator/ }));
+    expect(commentLi(ids.sameHere)).toBeInTheDocument();
+    expect(commentLi(ids.thanks)).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('in time order, a comment’s replies show under it, each going to the reply; Back returns', async () => {
+    window.localStorage.setItem(COMMENT_ORDER_KEY, 'newest');
+    const user = userEvent.setup();
+    const ids = await show('learner', { open: true });
+    await region();
+    const member7 = await waitFor(() => commentLi(ids.helped) ?? Promise.reject(new Error('…')));
+    const button = within(member7).getByRole('button', { name: '1 reply to Member 7' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const list = within(member7).getByRole('list', { name: 'Replies to Member 7' });
+    expect(button).toHaveAttribute('aria-controls', list.id);
+    expect(screen.queryByRole('menu')).toBeNull();
+    await user.click(within(list).getByRole('button', { name: /Nora Nominator/ }));
     const nora = commentLi(ids.sameHere);
     await waitFor(() => expect(nora).toHaveFocus());
     expect(nora).toHaveAttribute('data-flash', 'true');
@@ -178,6 +214,18 @@ describe('new since the last visit', () => {
     );
     expect(screen.getByRole('button', { name: /^Comments \(8\): / })).toBeInTheDocument();
     expect(within(commentLi(ids.thanks)).getByText('New')).toBeVisible();
+
+    // Hidden with its replies button, a branch says what is new in it; Next new shows it again.
+    const fold = within(commentLi(ids.helped)).getByRole('button', {
+      name: '2 replies to Member 7',
+    });
+    await user.click(fold);
+    expect(fold).toHaveAccessibleName('2 replies to Member 7, 2 new');
+    expect(fold).toHaveTextContent('2 replies · 2 new');
+    expect(commentLi(ids.thanks)).toBeNull();
+    await user.click(within(panel).getByRole('button', { name: 'Next new comment, 2 of 2' }));
+    await waitFor(() => expect(commentLi(ids.thanks)).toHaveFocus());
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('nothing is new the first time, or in your own comments', async () => {

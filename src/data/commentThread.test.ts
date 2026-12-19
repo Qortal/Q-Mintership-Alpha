@@ -3,12 +3,19 @@ import { fakeAddress, fakeKey } from '../../e2e/world.mjs';
 import { commentRef, decisionCommentKey, type CommentRecord } from './commentRecords';
 import {
   ADDRESS_LOOKBACK_MS,
+  NEST_LEVELS,
   ROUND_SLACK_MS,
+  ancestorsOf,
+  branchReplies,
+  branchSize,
   buildThreads,
   byActivity,
   inTimeOrder,
   repliesByComment,
+  replyTree,
   threadActivity,
+  treeOrder,
+  treeParents,
   commentRowsFor,
   commentTarget,
   decisionCommentTarget,
@@ -624,5 +631,82 @@ describe('ordering comments', () => {
     expect(map.get(dee.ref)?.map((v) => v.name)).toEqual(['Hal', 'Gus']);
     expect(map.has(bob.ref)).toBe(false);
     expect(buildThreads({ rows: [], bodies, hides: none, muted: new Set() })).toEqual([]);
+  });
+});
+
+// Simon, 2026-12-19: a comment's replies button should "hide or expand the replies".
+describe('a thread as a tree', () => {
+  // Ada ← Bea ← Cal ← Dot ← Eli ← Fin, with Hob also answering Bea and Gil answering Ada.
+  const rows = {
+    ada: row('Ada', 'treeaa', 100),
+    bea: row('Bea', 'treebb', 200),
+    cal: row('Cal', 'treecc', 300),
+    hob: row('Hob', 'treehh', 350),
+    dot: row('Dot', 'treedd', 400),
+    eli: row('Eli', 'treeee', 500),
+    fin: row('Fin', 'treeff', 600),
+    gil: row('Gil', 'treegg', 700),
+  };
+  const answers: Record<string, keyof typeof rows> = {
+    bea: 'ada',
+    cal: 'bea',
+    hob: 'bea',
+    dot: 'cal',
+    eli: 'dot',
+    fin: 'eli',
+    gil: 'ada',
+  };
+  const bodies = new Map<string, CommentBody>(
+    Object.entries(rows).map(([key, r]) => [
+      r.ref,
+      ok(key, answers[key] ? { replyTo: rows[answers[key]].identifier } : {}),
+    ])
+  );
+  const [thread] = buildThreads({
+    rows: Object.values(rows).reverse(),
+    bodies,
+    hides: new Map(),
+    muted: new Set(),
+  });
+  const tree = replyTree(thread);
+  const name = (v: { name: string }) => v.name;
+
+  it('puts each reply under the one it answers, oldest first', () => {
+    expect(tree.comment.name).toBe('Ada');
+    expect(tree.replies.map((n) => n.comment.name)).toEqual(['Bea', 'Gil']);
+    expect(tree.replies[0].replies.map((n) => n.comment.name)).toEqual(['Cal', 'Hob']);
+    expect(branchSize(tree)).toBe(7);
+    expect(branchSize(tree.replies[0])).toBe(5);
+    expect(branchReplies(tree.replies[0]).map(name)).toEqual(['Cal', 'Hob', 'Dot', 'Eli', 'Fin']);
+  });
+
+  it('shows NEST_LEVELS levels indented; deeper replies follow the last, by time', () => {
+    expect(NEST_LEVELS).toBe(3);
+    // Dot is the third level: Eli and Fin follow it.
+    expect(treeOrder(tree).map(name)).toEqual([
+      'Ada',
+      'Bea',
+      'Cal',
+      'Dot',
+      'Eli',
+      'Fin',
+      'Hob',
+      'Gil',
+    ]);
+  });
+
+  it('knows what each reply sits under, up to the first comment', () => {
+    const parents = treeParents([tree]);
+    expect(ancestorsOf(parents, rows.fin.ref)).toEqual(
+      [rows.eli, rows.dot, rows.cal, rows.bea, rows.ada].map((r) => r.ref)
+    );
+    expect(ancestorsOf(parents, rows.ada.ref)).toEqual([]);
+  });
+
+  it('puts a reply whose comment isn’t in the thread under the first comment', () => {
+    const lost = { ...thread.replies[0], ref: 'lost', replyToRef: 'gone' };
+    expect(replyTree({ ...thread, replies: [lost] }).replies.map((n) => n.comment.ref)).toEqual([
+      'lost',
+    ]);
   });
 });

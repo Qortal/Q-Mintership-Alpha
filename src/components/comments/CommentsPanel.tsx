@@ -18,8 +18,30 @@
  * they can be read there, not answered (Simon, 2026-11-24: "I want the old
  * comments to stay … maybe the old comments can be expendable then for
  * preview").
+ *
+ * Long threads stay easy to follow (Minter Admins, 2026-12-19, of a kick
+ * with over 70 replies): the viewer picks the order (CommentsToolbar;
+ * threads by latest activity, or every comment and reply by time), what was
+ * posted since they last opened these comments is marked New with Next new
+ * to go through it, and replies and the comments they answer lead to each
+ * other (commentNav.ts). In threads each reply sits under what it answers,
+ * and a comment's "N replies" hides or shows its branch (CommentTree).
+ * Threads keep their places while the section is open, so nothing moves
+ * under the reader; a new comment goes first. A reply is written right under
+ * the comment it answers, and once published the list goes to it (before, it
+ * could land far below, out of sight).
  */
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   Box,
@@ -42,11 +64,21 @@ import {
   type CommentThreadData,
 } from '../../data/comments';
 import {
+  ancestorsOf,
   buildThreads,
+  byActivity,
+  inTimeOrder,
+  repliesByComment,
+  replyTree,
   searchKeys,
+  treeOrder,
+  treeParents,
+  type CommentOrder,
   type CommentTarget,
+  type CommentThread,
   type CommentView,
 } from '../../data/commentThread';
+import { markCommentsSeen, useCommentsSeen } from '../../data/commentsSeen';
 import { invalidate } from '../../data/query';
 import { useAdmins } from '../../hooks/useData';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -58,6 +90,7 @@ import { openQortalLink } from '../../utils/links';
 import { deleteComment, editComment, postComment, setCommentHidden } from '../../writes/comments';
 import { deleteAdminComment, editAdminComment, postAdminComment } from '../../writes/adminNotes';
 import type { WriteStage } from '../../writes/runner';
+import type { ImageInput } from '../../writes/commentImages';
 import { focusElement } from '../../utils/focus';
 import { ErrorState, ListSkeleton, TruncatedNote } from '../common/states';
 import { ExpandChevron } from '../common/ExpandChevron';
@@ -68,9 +101,16 @@ import {
   PublishCommentDialog,
   type PublishMode,
 } from './CommentDialogs';
-import { CommentReplies, ReplyComposerBox } from './CommentReplies';
+import { ReplyComposerBox } from './CommentReplies';
+import { CommentTree, type TreeItem } from './CommentTree';
+import { useReplyFolds } from './replyFolds';
+import { AddImageButton, ComposerImages, type ImageOwner } from './ComposerImages';
+import { draftImagesProblem, useDraftImages, type DraftImages } from './useDraftImages';
 import { CommentItem, type CommentViewer } from './CommentItem';
 import { commentOfState, goToComment } from './commentLinkState';
+import { CommentNavContext, useCommentNavValue } from './commentNav';
+import { CommentsToolbar } from './CommentsToolbar';
+import { ORDER_DESCRIPTION, useCommentOrder } from './useCommentOrder';
 import type { AnswerBadges } from './answerBadges';
 import { APP_NAME } from '../../constants/plus';
 
@@ -84,6 +124,8 @@ type Dialog =
       kind: 'publish';
       mode: PublishMode;
       text: string;
+      /** Its pictures, in order: the ones an edit keeps and the new ones. */
+      images: ImageInput[];
       about: CommentView | null;
       audience: CommentAudience;
     }
@@ -92,9 +134,8 @@ type Dialog =
 
 interface Inline {
   mode: 'reply' | 'edit';
+  /** The comment answered (shown right under it) or edited (in its place). */
   comment: CommentView;
-  /** The thread (its first comment's ref) the editor shows in. */
-  thread: string;
   text: string;
   error: string | null;
   /** A reply's: picked by a Minter Admin, or the Minter Admins only under one of theirs. */
@@ -189,6 +230,102 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     return [build(false), build(true)];
   }, [merged, data, muted, optimistic, isAdmin]);
   const earlierCount = merged ? merged.rows.filter((r) => r.earlier).length : 0;
+
+  // The order the viewer picked (kept on this device). By activity, threads keep the places
+  // they had when shown: placed afresh when the order changes or more are read, so a refresh
+  // or the viewer's own reply moves nothing under the reader (a new thread goes first).
+  const [order, chooseOrder] = useCommentOrder();
+  const [ranks, setRanks] = useState<{ key: string; map: Map<string, number> } | null>(null);
+  const rankKey = data ? `${order}:${data.limit}:${adminData ? 'admins' : ''}` : '';
+  if (threads && order === 'activity' && ranks?.key !== rankKey) {
+    const placed = byActivity(threads);
+    setRanks({ key: rankKey, map: new Map(placed.map((t, i) => [t.comment.ref, i])) });
+  }
+  const rankMap = ranks?.key === rankKey ? ranks.map : undefined;
+  const ordered = useMemo<CommentThread[] | null>(
+    () => (threads && order === 'activity' ? byActivity(threads, rankMap) : null),
+    [threads, order, rankMap]
+  );
+  const flat = useMemo(
+    () => (threads && order !== 'activity' ? inTimeOrder(threads, order) : null),
+    [threads, order]
+  );
+  // In threads, each reply under what it answers.
+  const trees = useMemo(() => ordered?.map((t) => replyTree(t)) ?? null, [ordered]);
+  const earlierTrees = useMemo(
+    () => earlierThreads?.map((t) => replyTree(t)) ?? null,
+    [earlierThreads]
+  );
+  // What the list shows at its top level, and every comment in the order shown.
+  const topLevel = useMemo(() => flat ?? ordered?.map((t) => t.comment) ?? [], [flat, ordered]);
+  const shown = useMemo(() => flat ?? trees?.flatMap((t) => treeOrder(t)) ?? [], [flat, trees]);
+
+  // New since the viewer last opened these comments: the time seen is taken once, when they
+  // show, and kept while open (what arrives meanwhile is new too); then they count as seen.
+  const ownKeys = useMemo(() => target.keys.map((span) => span.key), [target]);
+  const seenAt = useCommentsSeen(viewerAddress || null, ownKeys);
+  const seenWho = `${viewerAddress}|${ownKeys.join('+')}`;
+  const [since, setSince] = useState<{ who: string; at: number | null } | null>(null);
+  if (data && since?.who !== seenWho) setSince({ who: seenWho, at: seenAt });
+  const sinceAt = since?.who === seenWho ? since.at : null;
+  const newList = useMemo(
+    () =>
+      sinceAt === null
+        ? []
+        : shown.filter(
+            (v) =>
+              v.postedAt > sinceAt &&
+              !v.pending &&
+              v.status === 'shown' &&
+              !v.deleted &&
+              !v.hidden &&
+              !v.muted &&
+              v.name !== session.name
+          ),
+    [shown, sinceAt, session.name]
+  );
+  const newRefs = useMemo(() => new Set(newList.map((v) => v.ref)), [newList]);
+  useEffect(() => {
+    if (!viewerAddress || !data || since?.who !== seenWho) return;
+    let newest = 0;
+    for (const r of [...data.rows, ...(adminData?.rows ?? [])])
+      if (!r.earlier && r.postedAt > newest) newest = r.postedAt;
+    if (newest) markCommentsSeen(viewerAddress, target.postKey, newest);
+  }, [viewerAddress, data, adminData, since, seenWho, target.postKey]);
+
+  // Going between replies and what they answer, and through what is new.
+  const scopeRef = useRef<HTMLDivElement | null>(null);
+  const replyMap = useMemo(
+    () => repliesByComment([...(threads ?? []), ...(earlierThreads ?? [])]),
+    [threads, earlierThreads]
+  );
+  const nav = useCommentNavValue(scopeRef, replyMap);
+  // Branches hidden with their "N replies"; going to a comment in one shows it first.
+  const folds = useReplyFolds();
+  const parents = useMemo(
+    () => treeParents([...(trees ?? []), ...(earlierTrees ?? [])]),
+    [trees, earlierTrees]
+  );
+  const goAfterShowing = useRef<string | null>(null);
+  useEffect(() => {
+    const ref = goAfterShowing.current;
+    if (!ref) return;
+    goAfterShowing.current = null;
+    nav.goTo(ref);
+  });
+  const [newAt, setNewAt] = useState(-1);
+  const nextNew = () => {
+    if (!newList.length) return;
+    const at = newAt + 1 < newList.length ? newAt + 1 : 0;
+    setNewAt(at);
+    const ref = newList[at].ref;
+    if (folds.reveal(ancestorsOf(parents, ref))) goAfterShowing.current = ref;
+    else nav.goTo(ref);
+  };
+  const pickOrder = (next: CommentOrder) => {
+    chooseOrder(next);
+    setNewAt(-1);
+  };
   // Show more: once the next comments are in, focus goes to the first of them
   // (the button may have gone with the last page).
   // Opened from a comment's link (a reply alert, Home's replies): go to that comment once it shows.
@@ -207,10 +344,18 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     const target = [...document.querySelectorAll<HTMLElement>('[data-comment]')].find(
       (el) => el.dataset.comment === linked
     );
-    if (!target) return;
+    if (!target) {
+      // In a branch someone hid: shown, then gone to on the next pass.
+      const view = [
+        ...shown,
+        ...(earlierThreads ?? []).flatMap((t) => [t.comment, ...t.replies]),
+      ].find((v) => v.identifier === linked);
+      if (view) folds.reveal(ancestorsOf(parents, view.ref));
+      return;
+    }
     wentTo.current = linked;
     goToComment(target, reduced);
-  }, [linked, threads, earlierThreads, reduced]);
+  }, [linked, threads, earlierThreads, reduced, shown, folds, parents]);
 
   const shownBefore = useRef<Set<string> | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -220,16 +365,16 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     if (before && query.isError && !query.data) shownBefore.current = null;
     if (!before || !query.data || !threads) return;
     shownBefore.current = null;
-    const fresh = threads.find((t) => !before.has(t.comment.ref));
+    const fresh = topLevel.find((v) => !before.has(v.ref));
     const target = fresh
-      ? document.querySelector<HTMLElement>(`[data-comment="${fresh.comment.identifier}"]`)
+      ? document.querySelector<HTMLElement>(`[data-comment="${fresh.identifier}"]`)
       : listRef.current;
     if (target) focusElement(target);
-  }, [threads, query.data, query.isError]);
+  }, [threads, topLevel, query.data, query.isError]);
   const showMore = () => {
     // Stays enabled while it reads (a disabled button would drop focus); a second press waits.
     if (shownBefore.current) return;
-    shownBefore.current = new Set(threads?.map((t) => t.comment.ref) ?? []);
+    shownBefore.current = new Set(topLevel.map((v) => v.ref));
     setLimit((n) => n + COMMENTS_PAGE);
   };
 
@@ -242,6 +387,9 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
 
   const [draft, setDraft] = useState('');
   const [draftError, setDraftError] = useState<string | null>(null);
+  // The pictures of the comment being written, and of the reply or edit open under one.
+  const draftImages = useDraftImages();
+  const inlineImages = useDraftImages();
   const [draftAudience, setDraftAudience] = useState<CommentAudience>('public');
   // Only a Minter Admin picks; everyone else writes in public.
   const audienceOf = (picked: CommentAudience): CommentAudience =>
@@ -263,13 +411,16 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
   // False when the text can't go: the field then takes focus, and its description says why.
   const submitDraft = (event: FormEvent) => {
     event.preventDefault();
-    const problems = commentTextProblems(draft);
-    setDraftError(problems[0] ?? null);
-    if (problems.length) return false;
+    const problem =
+      commentTextProblems(draft, draftImages.count)[0] ?? draftImagesProblem(draftImages);
+    const images = draftImages.inputs();
+    setDraftError(problem ?? null);
+    if (problem || !images) return false;
     openDialog({
       kind: 'publish',
       mode: 'post',
       text: draft,
+      images,
       about: null,
       audience: audienceOf(draftAudience),
     });
@@ -278,9 +429,11 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
   const submitInline = (event: FormEvent) => {
     event.preventDefault();
     if (!inline) return true;
-    const problems = commentTextProblems(inline.text);
-    if (problems.length) {
-      setInline({ ...inline, error: problems[0] });
+    const problem =
+      commentTextProblems(inline.text, inlineImages.count)[0] ?? draftImagesProblem(inlineImages);
+    const images = inlineImages.inputs();
+    if (problem || !images) {
+      setInline({ ...inline, error: problem ?? null });
       return false;
     }
     setInline({ ...inline, error: null });
@@ -288,6 +441,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
       kind: 'publish',
       mode: inline.mode,
       text: inline.text,
+      images,
       about: inline.comment,
       // An edit keeps its comment's kind.
       audience:
@@ -304,9 +458,10 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     if (inline)
       document.querySelector<HTMLElement>(`[data-comment="${inline.comment.identifier}"]`)?.focus();
     setInline(null);
+    inlineImages.reset();
   };
 
-  const publish = (onStage: (stage: WriteStage) => void) => {
+  const publishNow = (onStage: (stage: WriteStage) => void) => {
     if (!dialog || dialog.kind !== 'publish' || !signer)
       return Promise.resolve({
         outcome: { status: 'blocked' as const, reason: 'Sign in to Hub first.' },
@@ -337,9 +492,9 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
             },
             identifier: '',
           });
-        return editAdminComment(adminWriter, ref, dialog.text, onStage);
+        return editAdminComment(adminWriter, ref, dialog.text, onStage, dialog.images);
       }
-      return editComment(signer, ref, dialog.text, onStage);
+      return editComment(signer, ref, dialog.text, onStage, dialog.images);
     }
     if (dialog.audience === 'admins' && adminWriter)
       return postAdminComment(
@@ -347,6 +502,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
         {
           key: target.postKey,
           text: dialog.text,
+          images: dialog.images,
           replyTo: dialog.mode === 'reply' ? dialog.about?.identifier : null,
           // Its author hears of it only when it answers another comment for the Minter Admins.
           replyToName:
@@ -367,11 +523,32 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
       {
         key: target.postKey,
         text: dialog.text,
+        images: dialog.images,
         replyTo: dialog.mode === 'reply' ? dialog.about?.identifier : null,
         replyToName: dialog.mode === 'reply' ? dialog.about?.name : null,
       },
       onStage
     );
+  };
+
+  // A comment or reply just published: the list goes to it once the dialog closes.
+  const sent = useRef<string | null>(null);
+  const publish = (onStage: (stage: WriteStage) => void) =>
+    publishNow(onStage).then((result) => {
+      if (dialog?.kind === 'publish' && dialog.mode !== 'edit' && result.outcome.status === 'sent')
+        sent.current = result.identifier || null;
+      return result;
+    });
+  const goToSent = () => {
+    const identifier = sent.current;
+    sent.current = null;
+    if (!identifier) return null;
+    const element =
+      [...(scopeRef.current?.querySelectorAll<HTMLElement>('[data-comment]') ?? [])].find(
+        (el) => el.dataset.comment === identifier
+      ) ?? null;
+    if (element) goToComment(element, reduced);
+    return element;
   };
 
   // After a dialog, focus goes to the comment it was about (its menu item is gone).
@@ -380,26 +557,31 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     about ? document.querySelector<HTMLElement>(`[data-comment="${about.identifier}"]`) : null;
 
   // A reply to one for the Minter Admins is one too; otherwise a Minter Admin picks.
-  const startReply = (c: CommentView, thread: string) =>
+  const startReply = (c: CommentView) => {
+    // Its replies show, so the new one can be gone to once sent.
+    folds.reveal([c.ref]);
+    inlineImages.reset();
     setInline({
       mode: 'reply',
       comment: c,
-      thread,
       text: '',
       error: null,
       audience: c.adminOnly ? 'admins' : 'public',
     });
+  };
   const itemHandlers = {
     answers,
-    onEdit: (c: CommentView) =>
+    onEdit: (c: CommentView) => {
+      // An edit starts with the comment's own pictures.
+      inlineImages.reset(c.images ?? []);
       setInline({
         mode: 'edit',
         comment: c,
-        thread: '',
         text: c.text,
         error: null,
         audience: c.adminOnly ? 'admins' : 'public',
-      }),
+      });
+    },
     onDelete: (c: CommentView) => openDialog({ kind: 'delete', comment: c }),
     onHide: (c: CommentView, hide: boolean) => openDialog({ kind: 'hide', comment: c, hide }),
     onMute: (name: string, mute: boolean) => {
@@ -419,6 +601,10 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
         onCancel={cancelInline}
         submitLabel="Save"
         autoFocus
+        images={{
+          draft: inlineImages,
+          owner: { name: c.name, adminOnly: Boolean(c.adminOnly), viewer: viewer.address },
+        }}
       />
     ) : undefined;
 
@@ -459,70 +645,92 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     const now = Date.now();
     const lockedCount = adminData?.locked ?? 0;
     const unread = unreadOf(false);
+    // The reply being written goes right under the comment it answers.
+    const replyBox = (c: CommentView, nested: boolean) =>
+      inline?.mode === 'reply' && inline.comment.ref === c.ref ? (
+        <ReplyComposerBox nested={nested}>
+          <Composer
+            label={`Reply to ${inline.comment.name}`}
+            value={inline.text}
+            error={inline.error}
+            onChange={(text) => setInline({ ...inline, text })}
+            onSubmit={submitInline}
+            onCancel={cancelInline}
+            submitLabel="Post reply"
+            autoFocus
+            images={{ draft: inlineImages }}
+            hint={audienceHint(audienceOf(inline.audience))}
+            audience={
+              adminWriter
+                ? {
+                    value: inline.audience,
+                    onChange: (audience) => setInline({ ...inline, audience }),
+                    fixed: Boolean(inline.comment.adminOnly),
+                  }
+                : undefined
+            }
+          />
+        </ReplyComposerBox>
+      ) : undefined;
+    const item = ({ comment: c, level, quote, fold, children }: TreeItem, replyLinks = false) => (
+      <CommentItem
+        key={c.ref}
+        comment={c}
+        viewer={viewer}
+        now={now}
+        isReply={level > 0}
+        quote={quote}
+        fold={fold ?? undefined}
+        replyLinks={replyLinks}
+        isNew={newRefs.has(c.ref)}
+        editor={editorFor(c)}
+        composer={replyBox(c, level > 0)}
+        onReply={author ? startReply : undefined}
+        {...itemHandlers}
+      >
+        {children}
+      </CommentItem>
+    );
+    const moreButton =
+      unread > 0 ? (
+        <Box>
+          <Button variant="outlined" onClick={showMore} sx={{ minHeight: 44 }}>
+            {`${order === 'oldest' ? 'Show earlier comments' : 'Show more comments'} (${formatCount(unread)})`}
+          </Button>
+        </Box>
+      ) : null;
     list = (
       <>
+        {shown.length > 1 || newList.length ? (
+          <CommentsToolbar
+            order={order}
+            onOrder={pickOrder}
+            newCount={newList.length}
+            newAt={newAt}
+            onNextNew={nextNew}
+          />
+        ) : null}
+        {/* Oldest first reads on from the top: the earlier ones come in above. */}
+        {order === 'oldest' ? moreButton : null}
         <Box
           component="ul"
           ref={listRef}
-          aria-label={`Comments on ${label}, newest first`}
+          aria-label={`Comments on ${label}, ${ORDER_DESCRIPTION[order]}`}
           sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
         >
-          {threads.map((t) => {
-            const replying =
-              inline?.mode === 'reply' && inline.thread === t.comment.ref ? inline : null;
-            return (
-              <CommentItem
-                key={t.comment.ref}
-                comment={t.comment}
-                viewer={viewer}
-                now={now}
-                editor={editorFor(t.comment)}
-                onReply={author ? (c) => startReply(c, t.comment.ref) : undefined}
-                {...itemHandlers}
-              >
-                {t.replies.length ? (
-                  <CommentReplies name={t.comment.name}>
-                    {t.replies.map((r) => (
-                      <CommentItem
-                        key={r.ref}
-                        comment={r}
-                        viewer={viewer}
-                        now={now}
-                        isReply
-                        editor={editorFor(r)}
-                        onReply={author ? (c) => startReply(c, t.comment.ref) : undefined}
-                        {...itemHandlers}
-                      />
-                    ))}
-                  </CommentReplies>
-                ) : null}
-                {replying ? (
-                  <ReplyComposerBox>
-                    <Composer
-                      label={`Reply to ${replying.comment.name}`}
-                      value={replying.text}
-                      error={replying.error}
-                      onChange={(text) => setInline({ ...replying, text })}
-                      onSubmit={submitInline}
-                      onCancel={cancelInline}
-                      submitLabel="Post reply"
-                      autoFocus
-                      hint={audienceHint(audienceOf(replying.audience))}
-                      audience={
-                        adminWriter
-                          ? {
-                              value: replying.audience,
-                              onChange: (audience) => setInline({ ...replying, audience }),
-                              fixed: Boolean(replying.comment.adminOnly),
-                            }
-                          : undefined
-                      }
-                    />
-                  </ReplyComposerBox>
-                ) : null}
-              </CommentItem>
-            );
-          })}
+          {flat
+            ? flat.map((c) =>
+                item({ comment: c, level: 0, quote: true, fold: null, children: null }, true)
+              )
+            : (trees ?? []).map((tree) => (
+                <CommentTree
+                  key={tree.comment.ref}
+                  node={tree}
+                  folds={folds}
+                  isNew={(ref) => newRefs.has(ref)}
+                  item={(args) => item(args)}
+                />
+              ))}
         </Box>
         {data.truncated || adminData?.truncated ? <TruncatedNote what="the comments" /> : null}
         {lockedCount ? (
@@ -530,13 +738,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
             {lockedText(lockedCount)}
           </Typography>
         ) : null}
-        {unread > 0 ? (
-          <Box>
-            <Button variant="outlined" onClick={showMore} sx={{ minHeight: 44 }}>
-              Show more comments ({formatCount(unread)})
-            </Button>
-          </Box>
-        ) : null}
+        {order === 'oldest' ? null : moreButton}
       </>
     );
   }
@@ -544,116 +746,116 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
   return (
     <Box
       id={id}
+      ref={scopeRef}
       role="region"
       aria-label={`Comments on ${label}`}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 0.5, minWidth: 0 }}
     >
-      <Gate
-        status={session.status}
-        hasName={Boolean(session.name)}
-        address={session.address}
-        composer={
-          <Composer
-            label="Write a comment"
-            value={draft}
-            error={draftError}
-            onChange={(text) => {
-              setDraft(text);
-              if (draftError) setDraftError(null);
-            }}
-            onSubmit={submitDraft}
-            submitLabel="Post"
-            hint={audienceHint(audienceOf(draftAudience))}
-            audience={
-              adminWriter ? { value: draftAudience, onChange: setDraftAudience } : undefined
-            }
-          />
-        }
-      />
-      {list}
-      {data && threads && earlierCount ? (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-          <Box>
-            <Button
-              onClick={() => setEarlierLimit((n) => (n ? 0 : COMMENTS_PAGE))}
-              aria-expanded={earlierLimit > 0}
-              aria-controls={earlierLimit > 0 ? earlierId : undefined}
-              startIcon={<HistoryOutlinedIcon />}
-              endIcon={<ExpandChevron open={earlierLimit > 0} />}
-              sx={{ minHeight: 44, ml: -1, textAlign: 'left' }}
-            >
-              Comments from previous nominations ({formatCount(earlierCount)})
-            </Button>
-          </Box>
-          {earlierLimit > 0 ? (
-            <Box
-              id={earlierId}
-              role="region"
-              aria-label={`Comments from previous nominations: ${label}`}
-              sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}
-            >
-              <Typography variant="body2" color="text.secondary">
-                Written on earlier nominations of the same person, each marked with which one. They
-                can be read here, not answered.
-              </Typography>
-              {data.earlierLimit < earlierLimit && !earlierThreads?.length ? (
-                <ListSkeleton count={2} label="Loading the earlier comments" />
-              ) : (
-                <Box
-                  component="ul"
-                  aria-label={`Comments from previous nominations, newest first`}
-                  sx={{
-                    listStyle: 'none',
-                    m: 0,
-                    p: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 1,
-                  }}
-                >
-                  {(earlierThreads ?? []).map((t) => (
-                    <CommentItem
-                      key={t.comment.ref}
-                      comment={t.comment}
-                      viewer={viewer}
-                      now={Date.now()}
-                      editor={editorFor(t.comment)}
-                      {...itemHandlers}
-                    >
-                      {t.replies.length ? (
-                        <CommentReplies name={t.comment.name}>
-                          {t.replies.map((r) => (
-                            <CommentItem
-                              key={r.ref}
-                              comment={r}
-                              viewer={viewer}
-                              now={Date.now()}
-                              isReply
-                              editor={editorFor(r)}
-                              {...itemHandlers}
-                            />
-                          ))}
-                        </CommentReplies>
-                      ) : null}
-                    </CommentItem>
-                  ))}
-                </Box>
-              )}
-              {unreadOf(true) > 0 && data.earlierLimit >= earlierLimit ? (
-                <Box>
-                  <Button
-                    variant="outlined"
-                    onClick={() => setEarlierLimit((n) => n + COMMENTS_PAGE)}
-                    sx={{ minHeight: 44 }}
-                  >
-                    Show more earlier comments ({formatCount(unreadOf(true))})
-                  </Button>
-                </Box>
-              ) : null}
+      <CommentNavContext.Provider value={nav}>
+        <Gate
+          status={session.status}
+          hasName={Boolean(session.name)}
+          address={session.address}
+          composer={
+            <Composer
+              label="Write a comment"
+              value={draft}
+              error={draftError}
+              onChange={(text) => {
+                setDraft(text);
+                if (draftError) setDraftError(null);
+              }}
+              onSubmit={submitDraft}
+              submitLabel="Post"
+              images={{ draft: draftImages }}
+              hint={audienceHint(audienceOf(draftAudience))}
+              audience={
+                adminWriter ? { value: draftAudience, onChange: setDraftAudience } : undefined
+              }
+            />
+          }
+        />
+        {list}
+        {data && threads && earlierCount ? (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+            <Box>
+              <Button
+                onClick={() => setEarlierLimit((n) => (n ? 0 : COMMENTS_PAGE))}
+                aria-expanded={earlierLimit > 0}
+                aria-controls={earlierLimit > 0 ? earlierId : undefined}
+                startIcon={<HistoryOutlinedIcon />}
+                endIcon={<ExpandChevron open={earlierLimit > 0} />}
+                sx={{ minHeight: 44, ml: -1, textAlign: 'left' }}
+              >
+                Comments from previous nominations ({formatCount(earlierCount)})
+              </Button>
             </Box>
-          ) : null}
-        </Box>
-      ) : null}
+            {earlierLimit > 0 ? (
+              <Box
+                id={earlierId}
+                role="region"
+                aria-label={`Comments from previous nominations: ${label}`}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  Written on earlier nominations of the same person, each marked with which one.
+                  They can be read here, not answered.
+                </Typography>
+                {data.earlierLimit < earlierLimit && !earlierThreads?.length ? (
+                  <ListSkeleton count={2} label="Loading the earlier comments" />
+                ) : (
+                  <Box
+                    component="ul"
+                    aria-label={`Comments from previous nominations, newest first`}
+                    sx={{
+                      listStyle: 'none',
+                      m: 0,
+                      p: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 1,
+                    }}
+                  >
+                    {(earlierTrees ?? []).map((tree) => (
+                      <CommentTree
+                        key={tree.comment.ref}
+                        node={tree}
+                        folds={folds}
+                        item={({ comment: c, level, quote, fold, children }) => (
+                          <CommentItem
+                            key={c.ref}
+                            comment={c}
+                            viewer={viewer}
+                            now={Date.now()}
+                            isReply={level > 0}
+                            quote={quote}
+                            fold={fold ?? undefined}
+                            editor={editorFor(c)}
+                            {...itemHandlers}
+                          >
+                            {children}
+                          </CommentItem>
+                        )}
+                      />
+                    ))}
+                  </Box>
+                )}
+                {unreadOf(true) > 0 && data.earlierLimit >= earlierLimit ? (
+                  <Box>
+                    <Button
+                      variant="outlined"
+                      onClick={() => setEarlierLimit((n) => n + COMMENTS_PAGE)}
+                      sx={{ minHeight: 44 }}
+                    >
+                      Show more earlier comments ({formatCount(unreadOf(true))})
+                    </Button>
+                  </Box>
+                ) : null}
+              </Box>
+            ) : null}
+          </Box>
+        ) : null}
+      </CommentNavContext.Provider>
       <Box role="status" aria-live="polite" className="qmp-visually-hidden">
         {said}
       </Box>
@@ -664,15 +866,22 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
           onClose={closeDialog}
           mode={dialog.mode}
           text={dialog.text}
+          images={dialog.images}
           name={dialog.mode === 'edit' && dialog.about ? dialog.about.name : (author?.name ?? '')}
           replyingTo={dialog.mode === 'reply' ? dialog.about?.name : null}
           adminsOnly={dialog.audience === 'admins' ? adminCount : null}
           publish={publish}
           returnFocus={returnFocus}
+          focusAfterClose={goToSent}
           onSent={() => {
             // The choice of who reads it stays: a follow-up never goes public by surprise.
-            if (dialog.mode === 'post') setDraft('');
-            else setInline(null);
+            if (dialog.mode === 'post') {
+              setDraft('');
+              draftImages.reset();
+            } else {
+              setInline(null);
+              inlineImages.reset();
+            }
           }}
         />
       ) : null}
@@ -814,6 +1023,7 @@ export function Composer({
   hint,
   autoFocus,
   audience,
+  images,
 }: {
   label: string;
   value: string;
@@ -834,9 +1044,15 @@ export function Composer({
     onChange?: (audience: CommentAudience) => void;
     fixed?: boolean;
   };
+  /** Its pictures (ComposerImages): none where comments can't have them (a poll's). */
+  images?: { draft: DraftImages; owner?: ImageOwner };
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const audienceLabel = useId();
+  const [dropping, setDropping] = useState(false);
+  const draftImages = images?.draft;
+  const imageFiles = (list: DataTransfer | null) =>
+    [...(list?.files ?? [])].filter((f) => f.type.startsWith('image/') || f.type === '');
   // In an effect, not autoFocus: a menu that opened it (More → Edit) puts focus
   // back on its own button as it closes, after autoFocus has run.
   useEffect(() => {
@@ -849,12 +1065,44 @@ export function Composer({
       onSubmit={(event: FormEvent) => {
         if (!onSubmit(event)) field.current?.focus();
       }}
-      sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}
+      // Pictures dropped anywhere on the editor are added to it.
+      onDragOver={(event: DragEvent) => {
+        if (!draftImages || !event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        setDropping(true);
+      }}
+      onDragLeave={(event: DragEvent) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(event: DragEvent) => {
+        if (!draftImages) return;
+        event.preventDefault();
+        setDropping(false);
+        draftImages.add(imageFiles(event.dataTransfer));
+      }}
+      sx={(theme) => ({
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1,
+        minWidth: 0,
+        borderRadius: 1,
+        outline: dropping ? `2px dashed ${theme.palette.primary.main}` : 'none',
+        outlineOffset: 4,
+      })}
     >
       <TextField
         label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        // A pasted screenshot (a picture and no text) is added as an image.
+        onPaste={(event: ClipboardEvent<HTMLDivElement>) => {
+          if (!draftImages) return;
+          const files = imageFiles(event.clipboardData);
+          if (!files.length || event.clipboardData.getData('text/plain')) return;
+          event.preventDefault();
+          draftImages.add(files);
+        }}
         multiline
         minRows={2}
         maxRows={8}
@@ -867,6 +1115,7 @@ export function Composer({
         }
         slotProps={{ htmlInput: { maxLength: COMMENT_MAX } }}
       />
+      {draftImages ? <ComposerImages draft={draftImages} owner={images?.owner} /> : null}
       {audience?.fixed ? (
         <Typography
           variant="body2"
@@ -911,6 +1160,11 @@ export function Composer({
         </Box>
       ) : null}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 1 }}>
+        {draftImages ? (
+          <Box sx={{ mr: 'auto', ml: -1 }}>
+            <AddImageButton draft={draftImages} />
+          </Box>
+        ) : null}
         {onCancel ? (
           <Button onClick={onCancel} sx={{ minHeight: 44 }}>
             Cancel

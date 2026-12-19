@@ -32,7 +32,8 @@ import { addOptimisticComment } from '../state/comments';
 import { errorMessage } from '../utils/hubErrors';
 import type { CommentTargetRef, CommentWrite } from './comments';
 import { isMinterAdmin } from './guards';
-import { publishEncryptedRequest } from './hubActions';
+import { publishEncryptedRequest, publishEncryptedWithImagesRequest } from './hubActions';
+import { nameImages, rememberPreviews, type ImageInput, type NamedImages } from './commentImages';
 import { runWrite, type Signer, type WriteOutcome, type WriteStage } from './runner';
 
 /** A Minter Admin and the registered name they publish under. */
@@ -69,6 +70,8 @@ async function publishForAdmins<R extends AdminNoteRecord | AdminCommentRecord>(
   onStage?: (stage: WriteStage) => void;
   /** A reply's marker (data/replyMarkers.ts). */
   description?: string;
+  /** A comment's pictures: new ones are published with it, encrypted the same way. */
+  named?: NamedImages;
 }): Promise<{ outcome: WriteOutcome; record: R | null; targets: EncryptionTargets | null }> {
   const { writer, identifier, onStage } = spec;
   const name = spec.name ?? writer.name;
@@ -111,20 +114,31 @@ async function publishForAdmins<R extends AdminNoteRecord | AdminCommentRecord>(
       targets: null,
     };
   }
+  const uploads = spec.named?.uploads ?? [];
   const outcome = await runWrite({
-    request: publishEncryptedRequest(
-      name as string,
-      identifier,
-      record,
-      targets.publicKeys,
-      spec.description
-    ),
+    request: uploads.length
+      ? publishEncryptedWithImagesRequest(
+          name as string,
+          identifier,
+          record as AdminCommentRecord,
+          uploads,
+          targets.publicKeys,
+          spec.description
+        )
+      : publishEncryptedRequest(
+          name as string,
+          identifier,
+          record,
+          targets.publicKeys,
+          spec.description
+        ),
     signer: writer,
     match: (tx) => tx.type === 'ARBITRARY' && tx.identifier === identifier,
     onStage,
   });
   if (outcome.status === 'sent' || outcome.status === 'unknown')
     invalidate(`balance:${writer.address}`);
+  if (outcome.status === 'sent' && spec.named) rememberPreviews(spec.named, outcome);
   return { outcome, record, targets };
 }
 
@@ -191,19 +205,34 @@ function markComment(name: string, identifier: string, record: AdminCommentRecor
  */
 export async function postAdminComment(
   writer: AdminWriter,
-  input: { key: string; text: string; replyTo?: string | null; replyToName?: string | null },
+  input: {
+    key: string;
+    text: string;
+    replyTo?: string | null;
+    replyToName?: string | null;
+    images?: readonly ImageInput[];
+  },
   onStage?: (stage: WriteStage) => void
 ): Promise<CommentWrite> {
   let identifier: string;
+  let named: NamedImages;
   try {
     identifier = newAdminCommentIdentifier(input.key);
+    named = nameImages(identifier, input.images);
   } catch (error) {
     return { outcome: blocked((error as Error).message), identifier: '' };
   }
   const { outcome, record } = await publishForAdmins({
     writer,
     identifier,
-    build: () => buildAdminComment(input),
+    build: () =>
+      buildAdminComment({
+        key: input.key,
+        text: input.text,
+        replyTo: input.replyTo,
+        images: named.images,
+      }),
+    named,
     onStage,
     description:
       input.replyTo && writer.name
@@ -220,7 +249,8 @@ async function republish(
   comment: CommentTargetRef,
   build: () => AdminCommentRecord,
   onStage?: (stage: WriteStage) => void,
-  description?: string
+  description?: string,
+  named?: NamedImages
 ): Promise<CommentWrite> {
   const { outcome, record } = await publishForAdmins({
     writer,
@@ -229,25 +259,44 @@ async function republish(
     build,
     onStage,
     description,
+    named,
   });
   if (outcome.status === 'sent' && record) markComment(comment.name, comment.identifier, record);
   return { outcome, identifier: comment.identifier };
 }
 
-/** Replace a Minter Admins' comment's text (the same identifier, marked edited, encrypted again). */
-export function editAdminComment(
+/**
+ * Replace a Minter Admins' comment's text and pictures (the same identifier,
+ * marked edited, encrypted again): `images` is the whole new list.
+ */
+export async function editAdminComment(
   writer: AdminWriter,
   comment: CommentTargetRef,
   text: string,
-  onStage?: (stage: WriteStage) => void
+  onStage?: (stage: WriteStage) => void,
+  images: readonly ImageInput[] = []
 ): Promise<CommentWrite> {
+  let named: NamedImages;
+  try {
+    named = nameImages(comment.identifier, images);
+  } catch (error) {
+    return { outcome: blocked((error as Error).message), identifier: comment.identifier };
+  }
   return republish(
     writer,
     comment,
-    () => buildAdminComment({ key: comment.key, text, replyTo: comment.replyTo, edited: true }),
+    () =>
+      buildAdminComment({
+        key: comment.key,
+        text,
+        replyTo: comment.replyTo,
+        edited: true,
+        images: named.images,
+      }),
     onStage,
     // A republish replaces the description too: a marked reply keeps its marker.
-    comment.replyTo ? replyDescriptionFor(comment.name, comment.replyToName) : undefined
+    comment.replyTo ? replyDescriptionFor(comment.name, comment.replyToName) : undefined,
+    named
   );
 }
 

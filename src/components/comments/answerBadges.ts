@@ -1,8 +1,9 @@
 /**
  * What each Minter Admin chose on the thing a comment thread is about, for
  * the small badge next to their name in its comments: approved, rejected or
- * considering on a decision (a Considering newer than their answer wins, as
- * on the card; an answer on its way wins over the one it replaces), or their
+ * considering on a decision (an answer on its way wins over the one it
+ * replaces; a Considering newer than their answer keeps the answer, which
+ * still counts, with ", reconsidering", as on the card), or their
  * vote on a Minter Admin poll; and on a nomination, the community's Yes and
  * No from everyone else. Keyed by address: a comment's name is looked up to
  * the account that owns it.
@@ -51,7 +52,15 @@ export function answerBadges(
   put(rejected, 'rejected', false);
   put(approved, 'approved', true);
   put(rejected, 'rejected', true);
-  for (const p of considering) badges.set(p.address, { kind: 'considering' });
+  for (const p of considering) {
+    const answer = badges.get(p.address);
+    badges.set(
+      p.address,
+      answer
+        ? { ...answer, label: `${ANSWER_BADGE_LABEL[answer.kind]}, reconsidering` }
+        : { kind: 'considering' }
+    );
+  }
   return badges;
 }
 

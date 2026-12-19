@@ -6,7 +6,8 @@
  *
  * Comment  service JSON, identifier `qmp-comment-<key>-<id>`, published by
  *          anyone with a registered name, under that name.
- *          { v: 1, key, text, replyTo?, edited?, deleted? }
+ *          { v: 1, key, text, replyTo?, edited?, deleted?, images? }
+ *          `images` lists its pictures (data/commentImages.ts).
  * Hide     service JSON, identifier `qmp-hide-<key>-<id>`, published by a
  *          Minter Admin under their name, to hide one comment for everyone
  *          (or show it again).
@@ -25,7 +26,13 @@
  * reading (data/comments.ts).
  */
 import { isAddress } from './accounts';
-import { isQortalLink, RECORD_SERVICE } from './records';
+import {
+  COMMENT_IMAGES_MAX,
+  imageOnlyText,
+  parseCommentImages,
+  type CommentImage,
+} from './commentImages';
+import { RECORD_SERVICE } from './records';
 
 export { RECORD_SERVICE as COMMENT_SERVICE };
 
@@ -34,8 +41,6 @@ export const HIDE_PREFIX = 'qmp-hide-';
 
 /** A comment's text, in characters. */
 export const COMMENT_MAX = 1000;
-/** At most this many `qortal://` links become buttons under a comment. */
-export const COMMENT_LINKS_MAX = 5;
 /** Characters of a decision's transaction signature in its key. */
 export const DECISION_KEY_LENGTH = 40;
 /** Qortal names are at most 40 characters. */
@@ -61,6 +66,8 @@ export interface CommentRecord {
   replyTo?: string;
   edited?: true;
   deleted?: true;
+  /** Its pictures, in order (data/commentImages.ts); never on a deleted one. */
+  images?: CommentImage[];
 }
 
 export interface HideRecord {
@@ -184,10 +191,14 @@ export function normaliseCommentText(value: string): string {
     .trim();
 }
 
-/** Problems with a comment someone is writing, in plain words (empty when it is fine). */
-export function commentTextProblems(text: string): string[] {
+/**
+ * Problems with a comment someone is writing, in plain words (empty when it
+ * is fine). With `images`, it may have no words.
+ */
+export function commentTextProblems(text: string, images = 0): string[] {
   const clean = normaliseCommentText(text);
-  if (!clean) return ['Write something first.'];
+  if (images > COMMENT_IMAGES_MAX) return [`Add at most ${COMMENT_IMAGES_MAX} images.`];
+  if (!clean) return images ? [] : ['Write something first.'];
   if (clean.length > COMMENT_MAX)
     return [`Keep it under ${COMMENT_MAX.toLocaleString('en-US')} characters.`];
   return [];
@@ -222,6 +233,8 @@ export function parseComment(body: unknown, identifier: string): CommentRecord |
   if (!text || text.length > COMMENT_MAX) return null;
   record.text = text;
   if (b.edited === true) record.edited = true;
+  const images = parseCommentImages(b.images, identifier);
+  if (images) record.images = images;
   return record;
 }
 
@@ -252,20 +265,36 @@ export interface CommentInput {
   replyTo?: string | null;
   /** True when it replaces an earlier version. */
   edited?: boolean;
+  /** Its pictures, already named (data/commentImages.ts). */
+  images?: readonly CommentImage[];
+}
+
+/**
+ * The text a comment is published with: its words, or for pictures alone
+ * the stand-in earlier versions show ("[Image]").
+ */
+export function publishedCommentText(text: string, images = 0): string {
+  return normaliseCommentText(text) || (images ? imageOnlyText(images) : '');
 }
 
 /** The comment to publish. Throws when the input has problems. */
 export function buildComment(input: CommentInput): CommentRecord {
   if (!isCommentKey(input.key)) throw new Error('Not a decision or a nomination.');
-  const problems = commentTextProblems(input.text);
+  const images = input.images ?? [];
+  const problems = commentTextProblems(input.text, images.length);
   if (problems.length) throw new Error(problems.join(' '));
-  const record: CommentRecord = { v: 1, key: input.key, text: normaliseCommentText(input.text) };
+  const record: CommentRecord = {
+    v: 1,
+    key: input.key,
+    text: publishedCommentText(input.text, images.length),
+  };
   if (input.replyTo) {
     if (!parseCommentIdentifier(input.replyTo))
       throw new Error('That reply has nothing to answer.');
     record.replyTo = input.replyTo;
   }
   if (input.edited) record.edited = true;
+  if (images.length) record.images = images.map((image) => ({ ...image }));
   return record;
 }
 
@@ -293,17 +322,4 @@ export function buildHide(input: {
     commentIdentifier: input.commentIdentifier,
     hidden: input.hidden,
   };
-}
-
-const TEXT_LINK = /qortal:\/\/[^\s<>"']+/gi;
-
-/** The `qortal://` links in a comment, in order, each once (at most 5), trailing punctuation left out. */
-export function commentLinks(text: string): string[] {
-  const links: string[] = [];
-  for (const m of text.matchAll(TEXT_LINK)) {
-    const link = m[0].replace(/[.,;:!?)\]}]+$/, '');
-    if (isQortalLink(link) && !links.includes(link)) links.push(link);
-    if (links.length >= COMMENT_LINKS_MAX) break;
-  }
-  return links;
 }

@@ -12,6 +12,10 @@ import { HubStepDialog } from '../common/HubStepDialog';
 import { MarkedName } from '../common/MarkedName';
 import { withMarkedName } from '../common/markedText';
 import { encryptedCheck, encryptedTo } from '../common/encryptedWords';
+import { ADMIN_IMAGE_PREFIX, IMAGE_PREFIX } from '../../data/commentImages';
+import { normaliseCommentText } from '../../data/commentRecords';
+import { formatBytes } from '../../utils/imagePrep';
+import type { ImageInput } from '../../writes/commentImages';
 
 type Publish = (onStage: (stage: WriteStage) => void) => Promise<CommentWrite>;
 /** Where focus goes on close when the button that opened the dialog is gone. */
@@ -52,23 +56,62 @@ const LATER_ADMINS =
   'It shows here now, and for the other Minter Admins once QDN has it, usually within a minute or two.';
 const ADMIN_PREFIX = 'qmp-macomment-';
 
+/** "With 2 new images (1.4 MB), published with it. It keeps its other image." */
+function imagesSentence(added: number, kept: number, bytes: number): string {
+  const parts: string[] = [];
+  if (added)
+    parts.push(
+      `With ${added === 1 ? 'a new image' : `${added} new images`} (${formatBytes(bytes)}), published with it, a fee for each.`
+    );
+  if (kept)
+    parts.push(
+      added
+        ? `It keeps its ${kept === 1 ? 'other image' : `other ${kept} images`}.`
+        : `It keeps its ${kept === 1 ? 'image' : `${kept} images`}.`
+    );
+  return parts.join(' ');
+}
+
+/** What Hub's dialog lists for a comment with new pictures. */
+function checkWithImages(name: string, images: number, admins: boolean): string[] {
+  const pictures = images === 1 ? 'an image' : `${images} images`;
+  return admins
+    ? [
+        `The name is ${name}.`,
+        `${images + 1} files: ${pictures} (IMAGE_PRIVATE, ${ADMIN_IMAGE_PREFIX}…) and the comment (DOCUMENT_PRIVATE, ${ADMIN_PREFIX}…).`,
+        'It says isEncrypted: true.',
+        'The fee, once for each file.',
+      ]
+    : [
+        `The name is ${name}.`,
+        `${images + 1} files: ${pictures} (IMAGE, ${IMAGE_PREFIX}…) and the comment (JSON, qmp-comment-…).`,
+        'The fee, once for each file.',
+      ];
+}
+
 export function PublishCommentDialog({
   open,
   onClose,
   mode,
   text,
+  images = [],
   name,
   replyingTo,
   adminsOnly = null,
   publish,
   onSent,
   returnFocus,
+  focusAfterClose,
 }: {
   open: boolean;
   onClose: () => void;
   returnFocus?: ReturnFocus;
+  /** Where focus goes once it closes: the comment just published. */
+  focusAfterClose?: ReturnFocus;
   mode: PublishMode;
   text: string;
+  /** Its pictures: the ones an edit keeps and the new ones, published with it. */
+  images?: readonly ImageInput[];
   /** The name it is published under. */
   name: string;
   /** Whose comment a reply answers. */
@@ -79,11 +122,15 @@ export function PublishCommentDialog({
   onSent: () => void;
 }) {
   const admins = adminsOnly !== null;
+  const added = images.flatMap((i) => ('added' in i ? [i.added] : []));
+  const kept = images.length - added.length;
+  const words = normaliseCommentText(text);
   return (
     <HubStepDialog
       open={open}
       onClose={onClose}
       returnFocus={returnFocus}
+      focusAfterClose={focusAfterClose}
       title={admins ? `${TITLE[mode]} for the Minter Admins` : TITLE[mode]}
       intro={
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -101,10 +148,38 @@ export function PublishCommentDialog({
               borderColor: 'divider',
               whiteSpace: 'pre-wrap',
               overflowWrap: 'anywhere',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1,
             }}
           >
-            {text}
+            {words ? <span>{words}</span> : null}
+            {added.length ? (
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                {added.map((image, i) => (
+                  <Box
+                    key={image.previewUrl}
+                    component="img"
+                    src={image.previewUrl}
+                    alt={`New image ${i + 1}`}
+                    sx={{
+                      width: 72,
+                      height: 72,
+                      objectFit: 'cover',
+                      borderRadius: 1,
+                      border: 1,
+                      borderColor: 'divider',
+                    }}
+                  />
+                ))}
+              </Box>
+            ) : null}
           </Box>
+          {images.length ? (
+            <Typography variant="body2" color="text.secondary">
+              {imagesSentence(added.length, kept, added.reduce((n, i) => n + i.bytes, 0))}
+            </Typography>
+          ) : null}
           <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
             {admins ? (
               <>
@@ -126,14 +201,37 @@ export function PublishCommentDialog({
         </Box>
       }
       steps={[
-        {
-          action: 'PUBLISH_QDN_RESOURCE',
-          title: admins ? `${STEP[mode]}, encrypted` : STEP[mode],
-          check: admins ? encryptedCheck(name, ADMIN_PREFIX) : check(name, 'qmp-comment-'),
-          feeTxType: 'ARBITRARY',
-        },
+        added.length
+          ? {
+              action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
+              title: `${STEP[mode]} and ${added.length === 1 ? 'its new image' : `its ${added.length} new images`}${admins ? ', encrypted' : ''}`,
+              check: checkWithImages(name, added.length, admins),
+              feeTxType: 'ARBITRARY',
+              feeTimes: added.length + 1,
+            }
+          : {
+              action: 'PUBLISH_QDN_RESOURCE',
+              title: admins ? `${STEP[mode]}, encrypted` : STEP[mode],
+              check: admins ? encryptedCheck(name, ADMIN_PREFIX) : check(name, 'qmp-comment-'),
+              feeTxType: 'ARBITRARY',
+            },
       ]}
-      run={async (report) => ({ outcome: (await publish((stage) => report(0, stage))).outcome })}
+      run={async (report) => {
+        const { outcome } = await publish((stage) => report(0, stage));
+        const missed = outcome.status === 'sent' ? (outcome.unpublished?.length ?? 0) : 0;
+        return missed
+          ? {
+              outcome,
+              message: (
+                <Typography variant="body2" color="error">
+                  {missed === 1
+                    ? 'One image didn’t publish. Edit the comment to take it out and add it again.'
+                    : `${missed} images didn’t publish. Edit the comment to take them out and add them again.`}
+                </Typography>
+              ),
+            }
+          : { outcome };
+      }}
       successTitle={DONE[mode]}
       successText={<Typography variant="body2">{admins ? LATER_ADMINS : LATER}</Typography>}
       onSuccess={onSent}

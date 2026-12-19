@@ -9,7 +9,8 @@
  * - A later answer on chain by the same admin (a signature, a rejection or
  *   a withdrawn signature) replaces it in the display. A record published
  *   after their latest answer (reconsidering a rejection) shows until their
- *   next one.
+ *   next one; the cards show it under that answer, which still counts, not
+ *   in the Considering column (components/decision/answerPeople.ts).
  * - A nomination's record (keyed by the nominee) carries over to its invite
  *   once the first signature puts it on chain, as long as it was published
  *   in this round (`since`).

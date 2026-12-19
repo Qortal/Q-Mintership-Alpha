@@ -87,7 +87,9 @@ export function Section({
   accent,
   icon,
   count,
+  badge,
   flow,
+  cards,
 }: {
   title: string;
   action?: ReactNode;
@@ -99,8 +101,15 @@ export function Section({
   icon?: ReactNode;
   /** Shown after an accented title, in a pill; screen readers hear "Title · 4". */
   count?: number;
+  /**
+   * Shown right after the title, outside its heading (a chip, e.g. the phase
+   * all its cards are in); it goes under the title when the row is too narrow.
+   */
+  badge?: ReactNode;
   /** The narrowest a card may get beside another (layout/flowColumns.ts → CARD_COLUMN). */
   flow?: number;
+  /** With `flow`: how many cards it holds, so it never has more columns than cards. */
+  cards?: number;
 }) {
   const headingId = id ? `${id}-title` : undefined;
   const ref = useRef<HTMLElement>(null);
@@ -108,6 +117,44 @@ export function Section({
   useLayoutEffect(() => {
     if (ref.current) markLater(ref.current);
   });
+  const heading = accent ? (
+    <Typography
+      component="h2"
+      id={headingId}
+      sx={{ fontSize: { xs: 16, sm: 17 }, fontWeight: 700, lineHeight: 1.3, minWidth: 0 }}
+    >
+      {title}
+      {count !== undefined ? (
+        <>
+          {' '}
+          <Box component="span" sx={visuallyHidden}>
+            ·
+          </Box>{' '}
+          <Box
+            component="span"
+            sx={{
+              display: 'inline-block',
+              px: 1,
+              minWidth: 28,
+              borderRadius: 999,
+              textAlign: 'center',
+              fontSize: 14,
+              lineHeight: '24px',
+              verticalAlign: 'text-bottom',
+              bgcolor: alpha(accent, 0.22),
+            }}
+          >
+            {formatCount(count)}
+          </Box>
+        </>
+      ) : null}
+    </Typography>
+  ) : (
+    <SectionTitle id={headingId} variant="h2">
+      {title}
+      {count !== undefined ? ` · ${formatCount(count)}` : null}
+    </SectionTitle>
+  );
   return (
     <Box
       ref={ref}
@@ -135,71 +182,48 @@ export function Section({
           : null,
         flow
           ? {
-              ...flowColumns(flow),
+              ...flowColumns(flow, { cards }),
               '& > :not(article):not([data-card])': { gridColumn: '1 / -1' },
             }
           : null,
       ]}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: accent ? 36 : 32 }}>
-        {accent ? (
-          <>
-            {icon ? (
-              <Box
-                aria-hidden
-                sx={{
-                  width: 32,
-                  height: 32,
-                  flexShrink: 0,
-                  borderRadius: '50%',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  bgcolor: alpha(accent, 0.2),
-                  color: accent,
-                  '& svg': { fontSize: 20 },
-                }}
-              >
-                {icon}
-              </Box>
-            ) : null}
-            <Typography
-              component="h2"
-              id={headingId}
-              sx={{ fontSize: { xs: 16, sm: 17 }, fontWeight: 700, lineHeight: 1.3, minWidth: 0 }}
-            >
-              {title}
-              {count !== undefined ? (
-                <>
-                  {' '}
-                  <Box component="span" sx={visuallyHidden}>
-                    ·
-                  </Box>{' '}
-                  <Box
-                    component="span"
-                    sx={{
-                      display: 'inline-block',
-                      px: 1,
-                      minWidth: 28,
-                      borderRadius: 999,
-                      textAlign: 'center',
-                      fontSize: 14,
-                      lineHeight: '24px',
-                      verticalAlign: 'text-bottom',
-                      bgcolor: alpha(accent, 0.22),
-                    }}
-                  >
-                    {formatCount(count)}
-                  </Box>
-                </>
-              ) : null}
-            </Typography>
-          </>
+        {accent && icon ? (
+          <Box
+            aria-hidden
+            sx={{
+              width: 32,
+              height: 32,
+              flexShrink: 0,
+              borderRadius: '50%',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              bgcolor: alpha(accent, 0.2),
+              color: accent,
+              '& svg': { fontSize: 20 },
+            }}
+          >
+            {icon}
+          </Box>
+        ) : null}
+        {badge ? (
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: 1,
+              rowGap: 0.5,
+              minWidth: 0,
+            }}
+          >
+            {heading}
+            {badge}
+          </Box>
         ) : (
-          <SectionTitle id={headingId} variant="h2">
-            {title}
-            {count !== undefined ? ` · ${formatCount(count)}` : null}
-          </SectionTitle>
+          heading
         )}
         {action ? <Box sx={{ ml: 'auto' }}>{action}</Box> : null}
       </Box>

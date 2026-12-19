@@ -41,9 +41,18 @@ export const HUB_DIALOGS: Record<string, HubDialogText> = {
     check: ['The group’s name.', 'The fee.'],
   },
   KICK_FROM_GROUP: {
-    hubAsks: 'Hub asks you to allow removing this member from MINTER.',
+    hubAsks: 'Hub asks you to allow kicking this member from MINTER.',
     check: ['The member.', 'The group is MINTER.', 'The fee.'],
-    notes: ['This only proposes the removal. It happens if enough Minter Admins approve.'],
+    notes: ['This only proposes the kick. It happens if enough Minter Admins approve.'],
+  },
+  /** KICK_FROM_GROUP when it declines a join request: the account isn't a member yet. */
+  DECLINE_JOIN_REQUEST: {
+    hubAsks:
+      'Hub asks you to allow kicking this account from MINTER, which is how a join request is declined.',
+    check: ['The account that asked to join.', 'The group is MINTER.', 'The fee.'],
+    notes: [
+      'This only proposes declining the request. It happens if enough Minter Admins approve.',
+    ],
   },
   BAN_FROM_GROUP: {
     hubAsks: 'Hub asks you to allow banning this account from MINTER.',
@@ -73,6 +82,10 @@ export const HUB_DIALOGS: Record<string, HubDialogText> = {
   PUBLISH_QDN_RESOURCE: {
     hubAsks: 'Hub asks you to publish a small record to QDN under your name.',
     check: ['The service is JSON.', 'The identifier starts with qmp-.', 'The fee.'],
+  },
+  PUBLISH_MULTIPLE_QDN_RESOURCES: {
+    hubAsks: 'Hub asks you to publish several files to QDN under your name, in one go.',
+    check: ['Each file’s service and identifier.', 'The fee, once for each file.'],
   },
 };
 

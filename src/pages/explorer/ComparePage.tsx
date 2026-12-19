@@ -23,7 +23,7 @@ import { Box, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useSetAtom } from 'jotai';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
+import { PageBody, WIDE_PAGE, DATA_PAGE } from '../../components/layout/PageBody';
 import { CopyShownLinkButton } from '../../components/common/CopyLinkButton';
 import { EXPLORER_PERSON_LINKS, PersonLinkContext } from '../../components/common/personLinks';
 import { EmptyState } from '../../components/common/states';
@@ -347,7 +347,7 @@ export default function ComparePage() {
           </>
         }
       />
-      <PageBody $maxWidth={WIDE_PAGE}>
+      <PageBody $maxWidth={WIDE_PAGE} $fullMax={DATA_PAGE}>
         <Typography role="note" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
           {EXPLORER_NEUTRAL_LINE}
         </Typography>

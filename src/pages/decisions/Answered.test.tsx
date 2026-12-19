@@ -59,8 +59,8 @@ async function openQueue() {
 }
 
 const card = (name: RegExp) => screen.getByRole('article', { name });
-const KICK = /^Remove from MINTER, Kai Target/;
-const BAN = /^Ban from MINTER, Ben Target/;
+const KICK = /^Kick, Kai Target/;
+const BAN = /^Ban, Ben Target/;
 
 describe('Rejected decisions stay out of the waiting lists', () => {
   it('Decisions: the summary and Approve several leave them out', async () => {

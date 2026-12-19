@@ -1,14 +1,18 @@
 /**
  * Under a Minter Admin's hero: the three most urgent decisions waiting for
- * their signature, nominations still waiting for a first signature, and
- * their activity (signed k of the open decisions, approved invites nobody
- * used, the neutral integrity flag). Everything links to Decisions.
+ * their signature and nominations still waiting for a first signature
+ * (AdminWaiting), and their activity (AdminActivity: signed k of the open
+ * decisions, approved invites nobody used, Unusual approval route).
+ * Everything links to Decisions. Apart, so Home in Full window can put the
+ * activity in its side column (HomeColumns.tsx); both read the same cached
+ * decisions.
  */
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { DecisionRow } from '../../components/decision/DecisionRow';
 import { Card, Section, StatTile } from '../../components/common/Section';
+import { flowColumns } from '../../components/layout/flowColumns';
 import { PersonChip } from '../../components/common/Person';
 import {
   EmptyState,
@@ -54,15 +58,32 @@ function PollsWaitingLine() {
   );
 }
 
-export function AdminSection({ publicKey }: { publicKey: string }) {
+/** The open decisions as this admin's answers stand, with the ones on their way from this device. */
+function useAdminSummary(publicKey: string) {
   const decisions = useDecisions(true);
-  const nominations = useNominations(true);
-  const unused = useUnusedInvites(true);
   const sending = useSendingSignature();
   const rejecting = useSendingRejection();
-
   const data = decisions.data;
-  const summary = data ? adminSummary(data, publicKey, sending, rejecting) : null;
+  return {
+    decisions,
+    data,
+    summary: data ? adminSummary(data, publicKey, sending, rejecting) : null,
+  };
+}
+
+/**
+ * Waiting for your answer, the polls line, and nominations waiting for a first approval.
+ * `columns`: Home in Full window on a wide screen, where the decisions sit side by side.
+ */
+export function AdminWaiting({
+  publicKey,
+  columns = false,
+}: {
+  publicKey: string;
+  columns?: boolean;
+}) {
+  const { decisions, data, summary } = useAdminSummary(publicKey);
+  const nominations = useNominations(true);
   const firstSignature = nominations.data?.open.filter((n) => n.state === 'waiting') ?? [];
 
   return (
@@ -90,7 +111,17 @@ export function AdminSection({ publicKey }: { publicKey: string }) {
             <ListSkeleton count={TOP} ring label="Loading the decisions" />
           )
         ) : summary && summary.waiting.length ? (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <Box
+            sx={
+              columns
+                ? {
+                    ...flowColumns(360, { cards: Math.min(summary.waiting.length, TOP), max: 900 }),
+                    alignItems: 'stretch',
+                    gap: 1,
+                  }
+                : { display: 'flex', flexDirection: 'column', gap: 1 }
+            }
+          >
             {summary.waiting.slice(0, TOP).map((d) => (
               <DecisionRow key={d.signature} decision={d} now={data.now} myPublicKey={publicKey} />
             ))}
@@ -108,7 +139,15 @@ export function AdminSection({ publicKey }: { publicKey: string }) {
 
       {firstSignature.length ? (
         <Section title="Waiting for a first approval" id="home-first">
-          <Card sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          {/* As wide as a nomination card at most, so Review stays near the name it opens. */}
+          <Card
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.5,
+              ...(columns ? { maxWidth: 900 } : null),
+            }}
+          >
             <Typography variant="body2" color="text.secondary">
               The first Minter Admin who approves creates the invite and starts the clock.
             </Typography>
@@ -153,60 +192,68 @@ export function AdminSection({ publicKey }: { publicKey: string }) {
           </Card>
         </Section>
       ) : null}
-
-      <Section title="Your activity" id="home-activity">
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: 1.5,
-          }}
-        >
-          <StatTile
-            value={
-              !summary
-                ? '…'
-                : summary.open.length
-                  ? `${summary.signed} of ${summary.open.length}`
-                  : 'None'
-            }
-            label={
-              summary && !summary.open.length
-                ? 'Open decisions right now'
-                : "Open decisions you've approved"
-            }
-          />
-          <StatTile
-            value={unused.count !== null ? formatCount(unused.count) : unused.error ? '–' : '…'}
-            label="Approved invites not used"
-            hint={
-              unused.error && unused.count === null
-                ? "Couldn't load"
-                : // Their list is + Propose → Cancel an approved invite's (Simon, 2026-10-18).
-                  'Old ones: Propose → Cancel an approved invite'
-            }
-          />
-        </Box>
-        {summary && summary.unusual > 0 ? (
-          <Alert
-            severity="warning"
-            action={
-              <Button
-                component={RouterLink}
-                to={decisionPath()}
-                color="inherit"
-                sx={{ minHeight: 44 }}
-              >
-                Open
-              </Button>
-            }
-          >
-            <strong>Unusual approval route</strong> ({summary.unusual}). Check it with the other
-            Minter Admins.
-          </Alert>
-        ) : null}
-        {unused.truncated ? <TruncatedNote what="the member list" /> : null}
-      </Section>
     </>
+  );
+}
+
+/** Your activity: open decisions you approved, approved invites nobody used, Unusual approval route. */
+export function AdminActivity({ publicKey }: { publicKey: string }) {
+  const { summary } = useAdminSummary(publicKey);
+  const unused = useUnusedInvites(true);
+
+  return (
+    <Section title="Your activity" id="home-activity">
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 1.5,
+        }}
+      >
+        <StatTile
+          value={
+            !summary
+              ? '…'
+              : summary.open.length
+                ? `${summary.signed} of ${summary.open.length}`
+                : 'None'
+          }
+          label={
+            summary && !summary.open.length
+              ? 'Open decisions right now'
+              : "Open decisions you've approved"
+          }
+        />
+        <StatTile
+          value={unused.count !== null ? formatCount(unused.count) : unused.error ? '–' : '…'}
+          label="Approved invites not used"
+          hint={
+            unused.error && unused.count === null
+              ? "Couldn't load"
+              : // Their list is + Propose → Cancel an approved invite's (Simon, 2026-10-18).
+                'Old ones: Propose → Cancel an approved invite'
+          }
+        />
+      </Box>
+      {summary && summary.unusual > 0 ? (
+        <Alert
+          severity="warning"
+          action={
+            <Button
+              component={RouterLink}
+              to={decisionPath()}
+              color="inherit"
+              sx={{ minHeight: 44 }}
+            >
+              Open
+            </Button>
+          }
+        >
+          <strong>Unusual approval route</strong> ({summary.unusual}). Check it with the other
+          Minter Admins.
+        </Alert>
+      ) : null}
+      {unused.truncated ? <TruncatedNote what="the member list" /> : null}
+    </Section>
   );
 }

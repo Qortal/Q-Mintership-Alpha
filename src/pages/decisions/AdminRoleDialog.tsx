@@ -162,7 +162,7 @@ export function AdminRoleDialog({
         become ? (
           <>
             <Typography>
-              Minter Admins approve or reject MINTER’s decisions: new minters, removals and bans,
+              Minter Admins approve or reject MINTER’s decisions: new minters, kicks and bans,
               and changes to the Minter Admins. It works best when you can look at Decisions every
               few days.
             </Typography>

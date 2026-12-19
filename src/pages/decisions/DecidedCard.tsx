@@ -5,9 +5,12 @@
  * expired, not applied, or applied at once before MINTER needed
  * approvals), and which Minter Admins approved and rejected it, in two
  * columns (AnswerColumns). Minter Admins also see its proposer's note for
- * the Minter Admins (AdminNote).
+ * the Minter Admins (AdminNote). The page's header names it ("Kick: <name>"),
+ * so its title is the card's heading for screen readers only (Simon,
+ * 2026-12-16).
  */
 import { Box, Typography, type ChipProps } from '@mui/material';
+import { visuallyHidden } from '@mui/utils';
 import type { ChainNow } from '../../data/chain';
 import type { DecisionLink } from '../../data/decisionLink';
 import { PersonChip, PersonInline } from '../../components/common/Person';
@@ -96,10 +99,10 @@ export function DecidedCard({
       aria-label={subject ? `${title}, ${who.label}` : title}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
     >
+      <Typography component="h3" sx={visuallyHidden}>
+        {title}
+      </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-        <Typography component="h3" sx={{ fontWeight: 700, fontSize: 16 }}>
-          {title}
-        </Typography>
         <ToneChip
           size="small"
           label={OUTCOME_LABEL[outcome]}

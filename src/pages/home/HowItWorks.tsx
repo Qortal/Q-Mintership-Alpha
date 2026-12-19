@@ -55,7 +55,7 @@ export function HowItWorks({ needed }: { needed: number | null }) {
             or you press Join now if not. If time runs out, you can simply be nominated again.
           </Step>
         </StepList>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, maxWidth: '80ch' }}>
           Before a Minter Admin approves, a nomination stays open for one approval window, then
           moves to History.
         </Typography>

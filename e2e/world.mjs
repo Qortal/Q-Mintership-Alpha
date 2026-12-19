@@ -1272,6 +1272,9 @@ export function addComments(world) {
     thanks: id(waitingKey, 'wren03'),
     online: id(waitingKey, 'wren04'),
     answer: id(waitingKey, 'wren05'),
+    // Two pictures on Wren's answer (IMAGE, served by the screenshot check).
+    answerImage: `qmp-image-${waitingKey}-wren05-a01`,
+    answerImage2: `qmp-image-${waitingKey}-wren05-b02`,
     deleted: id(waitingKey, 'wren06'),
     civil: id(waitingKey, 'wren07'),
     spam: id(waitingKey, 'wren08'),
@@ -1288,7 +1291,7 @@ export function addComments(world) {
     replyTo: ids.helped,
   });
   comment('Zoë Newcomer', waitingKey, 'wren03', 18, {
-    text: 'Thanks for the link, that guide got me going too.',
+    text: 'Thanks for the link, that guide got me going too. The forum thread on ports helped as well: https://forum.example.org/t/node-ports',
     replyTo: ids.sameHere,
   });
   comment(
@@ -1305,6 +1308,10 @@ export function addComments(world) {
   comment('Wren Waiting', waitingKey, 'wren05', 27, {
     text: 'Yes: it runs on a small home server and has been online since spring.',
     replyTo: ids.online,
+    images: [
+      { identifier: ids.answerImage, width: 1200, height: 800, mimeType: 'image/png' },
+      { identifier: ids.answerImage2, width: 1200, height: 800, mimeType: 'image/png' },
+    ],
   });
   comment('Member 3', waitingKey, 'wren06', 40, { text: '', deleted: true }, 39);
   comment('Member 9', waitingKey, 'wren07', 38, {
@@ -2266,6 +2273,13 @@ export function addOlderMinter(world) {
 // ---- Minter Admin polls (encrypted to the Minter Admins) ---------------------
 
 /**
+ * A 64×64 PNG for pictures in the mock world. The screenshot check swaps in
+ * larger ones it draws (`world.privateImages[i].data64`, its IMAGE route).
+ */
+export const SAMPLE_PNG64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAQklEQVR42u3OMQEAAAgDINc/9Mzg14MGLUmHCgUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFbzwB2GwADvYAAAAASUVORK5CYII=';
+
+/**
  * The mock's stand-in for Hub's group encryption (PUBLISH_QDN_RESOURCE with
  * `encrypt: true`): the same "qortalGroupEncryptedData" prefix Core checks
  * for, then the public keys it was encrypted to and the data in the clear.
@@ -2607,6 +2621,7 @@ export function addAdminNotes(world) {
     checked: `qmp-macomment-${inviteKey}-mac002`,
     notAdmin: `qmp-macomment-${inviteKey}-mac003`,
     locked: `qmp-macomment-${inviteKey}-mac004`,
+    concernImage: `qmp-maimage-${inviteKey}-mac001-c01`,
   };
   const texts = {
     kickNote:
@@ -2630,7 +2645,19 @@ export function addAdminNotes(world) {
     key: nomineeKey,
     text: texts.nominationNote,
   });
-  publish(admin(3), ids.concern, NOW - 90 * MIN, { v: 1, key: inviteKey, text: texts.concern });
+  publish(admin(3), ids.concern, NOW - 90 * MIN, {
+    v: 1,
+    key: inviteKey,
+    text: texts.concern,
+    images: [{ identifier: ids.concernImage, width: 800, height: 1000, mimeType: 'image/png' }],
+  });
+  // The concern's picture, encrypted to the same readers (IMAGE_PRIVATE).
+  (world.privateImages = world.privateImages ?? []).push({
+    name: nameOf(admin(3)) ?? admin(3),
+    identifier: ids.concernImage,
+    readers: [...new Set([...signers, admin(3)])],
+    data64: SAMPLE_PNG64,
+  });
   publish(admin(4), ids.checked, NOW - 60 * MIN, {
     v: 1,
     key: inviteKey,
@@ -2691,6 +2718,17 @@ export function answerAdminPolls(world, pathname, sp) {
     if (!r) return { status: 404, body: { error: 1401, message: 'not found' } };
     const keys = r.readers.map((a) => world.accounts.get(a)?.publicKey ?? pk(a));
     const encrypted = mockEncrypt(keys, data64Of(r.body));
+    return text(sp.get('encoding') === 'base64' ? encrypted : atob(encrypted));
+  }
+  if ((m = pathname.match(/^\/arbitrary\/IMAGE_PRIVATE\/([^/]+)\/([^/]+)$/))) {
+    const name = decodeURIComponent(m[1]);
+    const identifier = decodeURIComponent(m[2]);
+    const image = (world.privateImages ?? []).find(
+      (x) => x.name === name && x.identifier === identifier
+    );
+    if (!image) return { status: 404, body: { error: 1401, message: 'not found' } };
+    const keys = image.readers.map((a) => world.accounts.get(a)?.publicKey ?? pk(a));
+    const encrypted = mockEncrypt(keys, image.data64);
     return text(sp.get('encoding') === 'base64' ? encrypted : atob(encrypted));
   }
   if ((m = pathname.match(/^\/addresses\/publickey\/(Q\w+)$/))) {

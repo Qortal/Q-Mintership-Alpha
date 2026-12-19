@@ -13,7 +13,7 @@
  * txGroupId 0) reads every window from MINTER's start, while History's
  * windows reach it, and those rows tell each story themselves
  * (data/timeline.ts loadWholeHistory). A type of
- * decision (invites, removals, bans, …) is one search by type over the
+ * decision (invites, kicks, bans, …) is one search by type over the
  * period instead (TypedHistory.tsx).
  *
  * An approved admin change says what it did to the target, worked back from
@@ -441,7 +441,7 @@ export function ChainHistory() {
         ) : filter === 'all' ? (
           <EmptyState
             title={`Nothing changed in MINTER ${scope}.`}
-            description="No one was added, removed, banned or made an admin, and no one joined or left."
+            description="No one was added, kicked, banned or made an admin, and no one joined or left."
           />
         ) : (
           <EmptyState
@@ -521,8 +521,8 @@ export function ChainHistory() {
 
   return (
     <Section title="On chain" id="history-chain">
-      <Typography variant="body2" color="text.secondary" sx={{ px: 0.5 }}>
-        Who was added to MINTER, removed, banned or made a Minter Admin. Only approved changes
+      <Typography variant="body2" color="text.secondary" sx={{ px: 0.5, maxWidth: '80ch' }}>
+        Who was added to MINTER, kicked, banned or made a Minter Admin. Only approved changes
         happened; proposals that expired or were rejected are marked, and so are nominations that
         lapsed with no Minter Admin's signature. Open ones are in Nominations and Decisions.
         {admin

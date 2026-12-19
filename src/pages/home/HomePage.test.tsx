@@ -15,12 +15,16 @@ import { invalidate, queryLoadCounts } from '../../data/query';
 import { resetSessionStarter, signIn } from '../../state/session';
 import { markWrite, pendingWritesAtom, writeKeys } from '../../writes/optimistic';
 import { PROPOSE_NOMINATION } from '../../constants/words';
+import { lineClamp } from '../../test/lineClamp';
 import { renderPage } from '../../test/render';
 import { fetchCalls, mockFetchRoute, mockQortalRequest, qortalCallsFor } from '../../test/setup';
 import { ADDR, TIP, installWorld } from '../../test/world';
 import { decisionPath } from '../../routes/paths';
 import { formatDate } from '../../utils/format';
 import { seenTargetKey } from '../decisions/seenTarget';
+import { pageWidthAtom } from '../../state/settings';
+import { fullWindowMaxWidth } from '../../test/fullWindow';
+import { HOME_PAGE } from '../../components/layout/PageBody';
 import HomePage from './HomePage';
 
 afterEach(() => vi.useRealTimers());
@@ -204,6 +208,9 @@ describe('Home: members', () => {
     expect(
       within(wren).getByRole('link', { name: 'Open in Decisions: Wren Waiting' })
     ).toHaveAttribute('href', '/decisions');
+    // Home's cards stay short: three lines of the reason, and no supporters' notes.
+    expect(lineClamp(within(wren).getByText(/^I've worked with Wren Waiting/))).toBe('3');
+    expect(within(wren).queryByText(/Seen them help in the minting chat/)).toBeNull();
   });
 
   it('shows a member below level 5 their way to level 5, with minting tips', async () => {
@@ -619,10 +626,10 @@ describe('Home: approved, one step left', () => {
 describe('Home: former members', () => {
   it('tells a kicked member when, that the level stays, and how to come back', async () => {
     await renderPage(<HomePage />, { persona: 'kicked' });
-    await headline('Kit Kicked, you were removed from MINTER');
-    const hero = screen.getByRole('region', { name: /removed from MINTER/ });
+    await headline('Kit Kicked, you were kicked from MINTER');
+    const hero = screen.getByRole('region', { name: /kicked from MINTER/ });
     expect(hero).toHaveTextContent(
-      /removed you on 26 Aug 2026 \(46 days ago\), proposed by Admin B/
+      /kicked you on 26 Aug 2026 \(46 days ago\), proposed by Admin B/
     );
     expect(hero).toHaveTextContent(/level 3 with 210,000 blocks minted/);
     expect(hero).toHaveTextContent(/A new nomination is possible\. Nominators, minters at level 5/);
@@ -637,15 +644,15 @@ describe('Home: former members', () => {
     expect(within(hero).queryByRole('button', { name: /^Copy your/ })).toBeNull();
   });
 
-  it('words a removal right for an account that was never a member', async () => {
+  it('words a kick right for an account that was never a member', async () => {
     const { world, address } = await renderPage(<HomePage />, { persona: 'kicked' });
-    await headline('Kit Kicked, you were removed from MINTER');
+    await headline('Kit Kicked, you were kicked from MINTER');
     world.decided = world.decided.filter(
       (tx: { type: string; invitee?: string }) =>
         !(tx.type === 'GROUP_INVITE' && tx.invitee === address)
     );
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(await headline("You were removed from MINTER's join list")).toBeInTheDocument();
+    expect(await headline("You were kicked from MINTER's join list")).toBeInTheDocument();
     expect(screen.getByText('Not in MINTER')).toBeInTheDocument();
   });
 
@@ -653,7 +660,8 @@ describe('Home: former members', () => {
     await renderPage(<HomePage />, { persona: 'banned' });
     await headline('Bram Banned, your account is banned from MINTER');
     const hero = screen.getByRole('region', { name: /banned from MINTER/ });
-    expect(hero).toHaveTextContent(/61 days ago/);
+    expect(hero).toHaveTextContent(/The Minter Admins banned you on .+ \(61 days ago\)/);
+    expect(hero).not.toHaveTextContent(/removed|kicked/);
     expect(hero).toHaveTextContent(/It's permanent\./);
     expect(hero).toHaveTextContent(/Minter Admins must lift the ban/);
     expect(hero).toHaveTextContent(/needs 8 approvals/);
@@ -699,10 +707,10 @@ describe('Home: former members', () => {
     const hero = screen.getByRole('region', { name: /ban from MINTER was lifted/ });
     expect(hero).toHaveTextContent(/The Minter Admins banned this account on /);
     expect(hero).toHaveTextContent(/The Minter Admins lifted it on /);
-    expect(hero).not.toHaveTextContent(/run out|removed/);
+    expect(hero).not.toHaveTextContent(/run out|removed|kicked/);
   });
 
-  it('says when a timed ban ended, not that they were removed', async () => {
+  it('says when a timed ban ended, not that they were kicked', async () => {
     let ended = 0;
     await renderPage(<HomePage />, {
       persona: 'banned',
@@ -717,7 +725,7 @@ describe('Home: former members', () => {
     await headline('Your ban from MINTER has ended');
     const hero = screen.getByRole('region', { name: /ban from MINTER has ended/ });
     expect(hero).toHaveTextContent(new RegExp(`The ban ended on ${formatDate(ended)} \\(`));
-    expect(hero).not.toHaveTextContent(/run out|removed/);
+    expect(hero).not.toHaveTextContent(/run out|removed|kicked/);
   });
 
   it('says a permanent ban that is no longer in force has ended, not run out', async () => {
@@ -880,5 +888,96 @@ describe('Home: Q-Minter for everyone', () => {
     expect(within(hero).getByRole('button', { name: 'Read the Q-Minter Guide' })).toBeVisible();
     expect(screen.queryByRole('region', { name: 'How minting works' })).toBeNull();
     expect(screen.getAllByRole('button', { name: /Q-Minter Guide/ })).toHaveLength(1);
+  });
+});
+
+describe('Home: Full window on a wide screen (crowetic, 2026-12-19)', () => {
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    getDefaultStore().set(pageWidthAtom, 'comfortable');
+  });
+
+  /** matchMedia for a frame of `width` × `height` (as DecisionsTabs.test.tsx does). */
+  function frame(width: number, height: number) {
+    window.matchMedia = ((query: string) => {
+      const sizes = [...query.matchAll(/\((min|max)-(width|height):\s*([\d.]+)px\)/g)];
+      const matches =
+        sizes.length > 0 &&
+        sizes.every(([, edge, side, value]) => {
+          const size = side === 'width' ? width : height;
+          return edge === 'min' ? size >= Number(value) : size <= Number(value);
+        });
+      return { ...originalMatchMedia(query), matches };
+    }) as typeof window.matchMedia;
+  }
+
+  /** Each element comes after the one before it in the page. */
+  function inOrder(elements: HTMLElement[]) {
+    for (let i = 1; i < elements.length; i++)
+      expect(
+        elements[i - 1].compareDocumentPosition(elements[i]) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+  }
+
+  const region = (name: string) => screen.findByRole('region', { name }, T);
+  const NOMINATOR_SIDE = [
+    'Your minting',
+    'Open nominations you could support',
+    'Minter Admins',
+    'Minting on Qortal',
+  ];
+
+  it('puts what to do in a main column and the rest beside it, in the same order', async () => {
+    frame(1920, 1080);
+    getDefaultStore().set(pageWidthAtom, 'full');
+    await renderPage(<HomePage />, { persona: 'nominator' });
+    await headline('Nora Nominator, you can nominate new minters');
+    const main = document.querySelector<HTMLElement>('[data-column="main"]')!;
+    const side = document.querySelector<HTMLElement>('[data-column="side"]')!;
+    expect(
+      within(main).getByRole('heading', { level: 2, name: /you can nominate new minters/ })
+    ).toBeInTheDocument();
+    const mine = await region('Your nominations');
+    expect(main).toContainElement(mine);
+    // All three nominations, in columns of their own that leave no hole beside a short one.
+    expect(within(mine).getAllByRole('article')).toHaveLength(3);
+    // Centred from a 4K screen or an ultrawide up, where the hero would stretch across it.
+    expect(fullWindowMaxWidth(main.closest('.qmp-columns')!.parentElement!)).toBe(`${HOME_PAGE}px`);
+    const sections = await Promise.all(NOMINATOR_SIDE.map(region));
+    for (const section of sections) expect(side).toContainElement(section);
+    inOrder(sections);
+  });
+
+  it('keeps one column, in that order, in Comfortable or a narrower window', async () => {
+    frame(1200, 900);
+    getDefaultStore().set(pageWidthAtom, 'full');
+    const { unmount } = await renderPage(<HomePage />, { persona: 'nominator' });
+    await headline('Nora Nominator, you can nominate new minters');
+    expect(document.querySelector('[data-column]')).toBeNull();
+    const [minting, ...rest] = await Promise.all(NOMINATOR_SIDE.map(region));
+    inOrder([minting, await region('Your nominations'), ...rest]);
+    unmount();
+
+    frame(2560, 1440);
+    getDefaultStore().set(pageWidthAtom, 'comfortable');
+    await renderPage(<HomePage />, { persona: 'nominator' });
+    await headline('Nora Nominator, you can nominate new minters');
+    expect(document.querySelector('[data-column]')).toBeNull();
+  });
+
+  it('shows someone signed out how it works beside the guide and the numbers', async () => {
+    frame(2560, 1440);
+    getDefaultStore().set(pageWidthAtom, 'full');
+    await renderPage(<HomePage />, { persona: 'signedOut' });
+    await headline('Who mints QORT is decided here');
+    const main = document.querySelector<HTMLElement>('[data-column="main"]')!;
+    const side = document.querySelector<HTMLElement>('[data-column="side"]')!;
+    expect(main).toContainElement(await region('How joining MINTER works'));
+    const guide = await region('How minting works');
+    const stats = await region('MINTER today');
+    expect(side).toContainElement(guide);
+    expect(side).toContainElement(stats);
+    inOrder([guide, stats]);
   });
 });

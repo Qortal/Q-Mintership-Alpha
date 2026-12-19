@@ -99,7 +99,7 @@ export function LegacyBoards({
 
   return (
     <Section title={`From ${ORIGINAL_WORDS.app}`} id="history-original">
-      <Typography variant="body2" color="text.secondary" sx={{ px: 0.5 }}>
+      <Typography variant="body2" color="text.secondary" sx={{ px: 0.5, maxWidth: '80ch' }}>
         {filter === 'admin'
           ? `${sentenceStart(ORIGINAL_WORDS.adminBoard)}: cards proposed ${ORIGINAL_WORDS.era}, encrypted to the Minter Admins of the day and decrypted for you as you read them, read-only. A card posted before you were a Minter Admin may not be encrypted to you.`
           : `${ORIGINAL_APP_NAME}'s nomination board and Minter Admin proposals, kept read-only with their poll results and comments. New nominations happen in Nominations.`}

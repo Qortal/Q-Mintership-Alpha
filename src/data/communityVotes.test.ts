@@ -217,7 +217,7 @@ describe('Reading the votes (data/communityVotes)', () => {
   });
 });
 
-describe('Votes on removals, bans and new Minter Admins (qmp-vote-<remove|ban|admin>-<address>-…)', () => {
+describe('Votes on kicks, bans and new Minter Admins (qmp-vote-<remove|ban|admin>-<address>-…)', () => {
   it('puts the kind, the account and the vote in the identifier, within QDN’s 64 characters', () => {
     const id = newDecisionVoteIdentifier('kick', NOMINEE, 'yes', 'abc123');
     expect(id).toBe(`qmp-vote-remove-${NOMINEE}-yes-abc123`);

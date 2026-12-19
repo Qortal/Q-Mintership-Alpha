@@ -1,5 +1,5 @@
 /**
- * MINTER's on-chain story as plain events: who was added, removed, banned or
+ * MINTER's on-chain story as plain events: who was added, kicked, banned or
  * made an admin, who joined or left, and when. Built from confirmed group
  * transactions: one address's history (person pages) or a block window for
  * the whole group (History).
@@ -96,7 +96,7 @@ const BAD: ReadonlySet<TimelineKind> = new Set(['kick', 'ban', 'leave', 'removeA
 
 const DONE_TITLE: Record<Exclude<TimelineKind, 'invite' | 'join'>, string> = {
   cancelInvite: 'Approved invite cancelled',
-  kick: 'Removed from MINTER',
+  kick: 'Kicked from MINTER',
   ban: 'Banned from MINTER',
   cancelBan: 'Ban lifted',
   addAdmin: 'Made a Minter Admin',

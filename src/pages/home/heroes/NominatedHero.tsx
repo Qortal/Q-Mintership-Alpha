@@ -27,6 +27,7 @@ import { LazyJoinDialog } from '../../../components/nomination/LazyJoinDialog';
 import { readable } from '../../../utils/readable';
 import { useConsideringFor } from '../../../hooks/useConsidering';
 import { consideringCountText } from '../../../rules/considering';
+import { tallyPeople, withConsidering } from '../../../components/decision/answerPeople';
 import { READY_DONE, READY_DONE_NEXT } from '../../../constants/words';
 import { whenApplied } from '../../decisions/decisionUi';
 import { MarkedName } from '../../../components/common/MarkedName';
@@ -59,7 +60,7 @@ export function NominatedHero({
   // Enough rejections: Core ends it as rejected in its next decision block.
   const rejectedEnd = !met && n.decision?.phase === 'rejectedMet';
   const rejections = tally?.rejectionCount ?? 0;
-  const considering = useConsideringFor(
+  const consideringPeople = useConsideringFor(
     {
       pendingSignature: n.decision?.signature ?? null,
       nomineeAddress: n.nominee,
@@ -67,7 +68,9 @@ export function NominatedHero({
     },
     tally,
     { enabled: n.state === 'waiting' || n.state === 'signing' }
-  ).people.length;
+  ).people;
+  // Those who haven't answered: one reconsidering their answer is counted under it.
+  const considering = withConsidering(tallyPeople(tally), consideringPeople).considering.length;
   // When Core applies it: the next block, or later while it is just proposed.
   const when = n.decision && now.data ? whenApplied(n.decision, now.data) : 'in the next block';
   const needNow = tally?.needed ?? needed;

@@ -539,7 +539,7 @@ export interface Pulse {
   /** Members now who joined in the window. */
   joined: number;
   left: number;
-  /** Approved removals and bans in the window. */
+  /** Approved kicks and bans in the window. */
   kicked: number;
   banned: number;
   /** Invites decided in the window, by outcome. */

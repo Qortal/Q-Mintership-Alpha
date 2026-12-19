@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Typography } from '@mui/material';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody } from '../../components/layout/PageBody';
+import { PageBody, DATA_PAGE } from '../../components/layout/PageBody';
 import { EXPLORER_START_LINKS, PersonLinkContext } from '../../components/common/personLinks';
 import { RefreshButton } from '../../components/common/RefreshButton';
 import { EmptyState, ErrorState, ListSkeleton } from '../../components/common/states';
@@ -214,7 +214,7 @@ export default function TransactionsPage() {
           </>
         }
       />
-      <PageBody>
+      <PageBody $fullMax={DATA_PAGE}>
         <Typography color="text.secondary">
           Every confirmed transaction in a range of blocks, of every type or the one you pick,
           newest or oldest first. Messages aren't listed here: an account's Transactions tab shows

@@ -4,8 +4,8 @@
  * few weeks of blocks a search), newest first, 20 at a time. The
  * search starts a signing window before the period, so a proposal decided
  * inside it is there too, and the events are cut at the period's start by
- * when they were decided. Removals and declined
- * join requests are both kicks: kicks are told apart from each person's own
+ * when they were decided. Kicks and declined join
+ * requests are both GROUP_KICK: they are told apart from each person's own
  * history a batch at a time, as the list needs more, and so are approved
  * invites that added someone at once. Events History's newest window already
  * has are taken from it, with their target changes.

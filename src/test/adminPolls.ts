@@ -17,7 +17,7 @@ import { resetAdminPollMisses } from '../data/adminPolls';
 import { mockFetchRoute, mockQortalRequest } from './setup';
 
 const ROUTES =
-  /^\/(arbitrary\/resources\/searchsimple|arbitrary\/DOCUMENT_PRIVATE\/|addresses\/publickey\/)/;
+  /^\/(arbitrary\/resources\/searchsimple|arbitrary\/(DOCUMENT|IMAGE)_PRIVATE\/|addresses\/publickey\/)/;
 
 /** Serve the world's polls (added already) and decrypt as `persona` (unless `decrypt` is false). */
 export function serveAdminPolls(

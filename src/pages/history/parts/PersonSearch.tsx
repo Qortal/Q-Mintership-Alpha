@@ -9,6 +9,7 @@ import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined';
 import { getNameOwner, isAddress } from '../../../data/accounts';
 import { personPath } from '../../../routes/paths';
 import { Card } from '../../../components/common/Section';
+import { WIDE_PAGE } from '../../../components/layout/PageBody';
 
 export function PersonSearch() {
   const navigate = useNavigate();
@@ -42,7 +43,8 @@ export function PersonSearch() {
   }
 
   return (
-    <Card>
+    // No wider in Full window than in the comfortable column: a short form, not a band.
+    <Card sx={{ maxWidth: WIDE_PAGE }}>
       <Box
         component="form"
         role="search"

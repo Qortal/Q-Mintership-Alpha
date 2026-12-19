@@ -165,7 +165,7 @@ export const TX_TYPE_LABELS: Readonly<Record<TxType, string>> = {
   REMOVE_GROUP_ADMIN: 'Group admin removed',
   GROUP_BAN: 'Group ban',
   CANCEL_GROUP_BAN: 'Group ban lifted',
-  GROUP_KICK: 'Removal from a group',
+  GROUP_KICK: 'Group kick',
   GROUP_INVITE: 'Group invite',
   CANCEL_GROUP_INVITE: 'Group invite cancelled',
   JOIN_GROUP: 'Joining a group',

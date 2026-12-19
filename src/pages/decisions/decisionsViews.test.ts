@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DECISIONS_KINDS,
   TAB_ACCENT,
+  decisionsKindOf,
+  decisionsKindPath,
   decisionsViewPath,
   defaultDecisionsView,
   nominationsRedirect,
+  parseDecisionsKind,
   parseDecisionsView,
   shownDecisionsViews,
 } from './decisionsViews';
@@ -49,6 +53,19 @@ describe('Decisions’ tabs in the address', () => {
       '/decisions?show=nominations&state=waiting'
     );
     expect(decisionsViewPath('decisions', 'waiting')).toBe('/decisions?show=decisions');
+  });
+
+  it('names kicks and bans as Core does, and keeps the kicks tab’s old address', () => {
+    const label = (key: string) => DECISIONS_KINDS.find((k) => k.key === key)?.label;
+    expect(decisionsKindOf({ kind: 'kick' })).toBe('removals');
+    expect(label('removals')).toBe('Kicks');
+    expect(decisionsKindOf({ kind: 'ban' })).toBe('bans');
+    expect(label('bans')).toBe('Bans');
+    // A kick that declines a join request has a tab of its own.
+    expect(decisionsKindOf({ kind: 'kick', decline: { at: 1 } })).toBe('declines');
+    // Links copied before kicks were named so still open the tab.
+    expect(parseDecisionsKind('removals')).toBe('removals');
+    expect(decisionsKindPath('removals')).toBe('/decisions?show=removals');
   });
 
   it('opens the old Nominations page’s links on the same tab and state', () => {

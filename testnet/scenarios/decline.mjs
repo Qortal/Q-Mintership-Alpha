@@ -123,7 +123,7 @@ export default {
     ctx.expect(after.kind !== 'formerKicked' && after.kind !== 'formerLeft' && after.removal === null, 'their status is not a former member', after);
     ctx.expect(after.former === null, 'Ready to mint would mark no former member', after.former);
     ctx.expect(typeof after.declinedAt === 'number', 'their status knows the join request was declined');
-    ctx.expect(after.titles[0] === 'Join request declined' && !after.titles.includes('Removed from MINTER'), 'their timeline reads Join request declined', after.titles);
+    ctx.expect(after.titles[0] === 'Join request declined' && !after.titles.includes('Kicked from MINTER'), 'their timeline reads Join request declined', after.titles);
     ctx.expect(after.link.kind === 'decided' && after.link.decline === true, 'the decision’s own page still titles it a decline', after.link);
 
     // They can ask again.

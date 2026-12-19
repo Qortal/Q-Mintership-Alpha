@@ -112,7 +112,11 @@ describe('comments from the nominee’s earlier nominations', () => {
     const user = userEvent.setup();
     await show();
     await user.click(await toggle());
-    const list = await screen.findByRole('list', { name: `Comments on ${LABEL}, newest first` }, T);
+    const list = await screen.findByRole(
+      'list',
+      { name: `Comments on ${LABEL}, threads with the latest activity first` },
+      T
+    );
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
     expect(list).toHaveTextContent('On this nomination.');
     // Nora's vote on this nomination is beside her comment on it.

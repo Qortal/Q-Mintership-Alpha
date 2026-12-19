@@ -110,7 +110,7 @@ function Item({
   );
 }
 
-/** "Remove from MINTER: Kai Target". */
+/** "Kick: Kai Target". */
 function useDecisionTitle(facts: Pick<Decision, 'kind' | 'subject' | 'creatorAddress'>): {
   text: string;
   shown: ReactNode;
@@ -131,7 +131,7 @@ function DecisionTitle({ decision: d }: { decision: Decision }) {
   return <>{useDecisionTitle(d).shown}</>;
 }
 
-/** "Ban from MINTER: Ben Target; Add to MINTER: bob+builder, and 5 more". */
+/** "Ban: Ben Target; Add to MINTER: bob+builder, and 5 more". */
 function DecisionNames({ decisions }: { decisions: Decision[] }) {
   const shown = decisions.slice(0, 2);
   return (

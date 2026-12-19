@@ -2,7 +2,7 @@
  * Overview's Activity (Simon, 2026-10-16, after Minter Helper's timeline):
  * the account's transactions over time as a chart (ActivityChart), from
  * when it was first seen to now, with its milestones marked on it: joined
- * MINTER, removed, banned, left, made a Minter Admin, a name registered,
+ * MINTER, kicked, banned, left, made a Minter Admin, a name registered,
  * bought or sold, its first reward share, each nomination.
  *
  * - What it reads: its newest 1,000 transactions once the section nears the

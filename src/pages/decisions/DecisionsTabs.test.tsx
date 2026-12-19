@@ -147,7 +147,7 @@ describe('Decisions: Propose', () => {
     await u.click(screen.getByRole('button', { name: 'Propose' }));
     const items = await screen.findAllByRole('menuitem');
     expect(items[0]).toHaveAccessibleName(/^Propose nomination/);
-    expect(items[1]).toHaveAccessibleName(/^Remove a member/);
+    expect(items[1]).toHaveAccessibleName(/^Kick a member/);
     // No second button with the words in the header.
     expect(screen.queryByRole('button', { name: PROPOSE_NOMINATION })).toBeNull();
     await u.click(items[0]);

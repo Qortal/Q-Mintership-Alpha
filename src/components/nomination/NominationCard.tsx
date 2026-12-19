@@ -5,11 +5,13 @@
  * rejections, approved, or how it ended). While it is open, the Minter
  * Admins' answers sit side by side as on Decisions (who approved, rejected
  * or is considering it), for everyone: Decisions itself is only for the
- * admins. Screens add their own buttons through `actions`, and its public
- * comments with `comments`. The community's Yes and No sit beside Copy
- * link, and anyone who isn't a Minter Admin (or the nominee) can vote,
- * where the admins' own buttons are on a decision. Minter Admins also see
- * the nominator's note for the Minter Admins under the reason (AdminNote).
+ * admins. There, a Minter Admin's own answers are the columns' headings
+ * (`columnActions`: First approval and Considering on one still waiting),
+ * and the columns show even before anyone has answered. Screens add their
+ * own buttons through `actions`, and its public comments with `comments`.
+ * The community's Yes and No sit beside Copy link, and anyone who isn't a
+ * Minter Admin (or the nominee) can vote there. Minter Admins also see the
+ * nominator's note for the Minter Admins under the reason (AdminNote).
  */
 import { useState, type ReactNode } from 'react';
 import { Box, Typography } from '@mui/material';
@@ -26,8 +28,8 @@ import { useConsideringFor } from '../../hooks/useConsidering';
 import { useCommunityVoter, useCommunityVotes } from '../../hooks/useCommunityVotes';
 import { takesVotes } from '../../rules/communityVotes';
 import { useInView } from '../../hooks/useInView';
-import { AnswerColumns, type AnswerPerson } from '../decision/AnswerColumns';
-import { tallyPeople } from '../decision/answerPeople';
+import { AnswerColumns, type AnswerColumnKey, type ColumnAction } from '../decision/AnswerColumns';
+import { tallyPeople, withConsidering } from '../decision/answerPeople';
 import { nominationPath } from '../../routes/paths';
 import { Countdown } from '../common/Countdown';
 import { CopyLinkButton } from '../common/CopyLinkButton';
@@ -46,8 +48,12 @@ export interface NominationCardProps {
   nomination: Nomination;
   now: ChainNow;
   actions?: ReactNode;
+  /** A Minter Admin's answers, as the columns' headings (Decisions' waiting nominations). */
+  columnActions?: Partial<Record<AnswerColumnKey, ColumnAction | null>>;
   /** Shorter: the reason is clamped and supporters' notes are hidden. */
   compact?: boolean;
+  /** Supporters' notes are hidden, but the reason shows as on a decision card (lists). */
+  hideNotes?: boolean;
   /** Leave out the nominee line (on the nominee's own page). */
   hideNominee?: boolean;
   /** When a decided nomination ended (ms), for "Expired 3 days ago". */
@@ -58,6 +64,8 @@ export interface NominationCardProps {
   comments?: boolean | 'open';
   /** The nominee's own view (their Home, their own page): rejections said gently. */
   forNominee?: boolean;
+  /** Its section's title already says its state (Waiting for a Minter Admin): no chip. */
+  stateAbove?: boolean;
 }
 
 const ENDED_TEXT: Partial<Record<NominationState, string>> = {
@@ -71,22 +79,28 @@ export function NominationCard({
   nomination: n,
   now,
   actions,
+  columnActions,
   compact,
+  hideNotes,
   hideNominee,
   endedAt,
   copyLink = true,
   comments,
   forNominee,
+  stateAbove = false,
 }: NominationCardProps) {
   const tally = n.decision?.tally ?? null;
   const window = n.decision?.window ?? null;
   const by = n.nomination?.publisher;
+  // They asked to join: Ready to mint, beside the state (or alone, when its section says it).
+  const ready = n.hasJoinRequest && (n.state === 'waiting' || n.state === 'signing');
   const supporters = n.supporters.map((s) => s.publisher);
-  const notes = compact
-    ? []
-    : n.supporters.flatMap((s) =>
-        'note' in s.record && s.record.note ? [{ who: s.publisher, note: s.record.note }] : []
-      );
+  const notes =
+    compact || hideNotes
+      ? []
+      : n.supporters.flatMap((s) =>
+          'note' in s.record && s.record.note ? [{ who: s.publisher, note: s.record.note }] : []
+        );
   const ended = ENDED_TEXT[n.state];
   // No name in the record or the member list (a chain-only nomination): look it up.
   const nominee = useDisplayName(n.nominee, n.nomineeName ?? undefined);
@@ -112,16 +126,17 @@ export function NominationCard({
   );
   const voted = votes.tally.yes.length + votes.tally.no.length > 0;
   // The Minter Admins' answers so far: while it collects approvals, or while it waits for
-  // the first one with someone considering it.
-  const answers = tallyPeople(n.state === 'signing' ? tally : null);
-  const consideringPeople: AnswerPerson[] = considering.people.map((p) => ({
-    address: p.address,
-    name: p.name,
-    note: p.note,
-  }));
+  // the first one with someone considering it; always where the headings are the viewer's buttons.
+  // An admin who answered and is reconsidering shows once, under that answer.
+  const answers = withConsidering(
+    tallyPeople(n.state === 'signing' ? tally : null),
+    considering.people
+  );
+  const consideringPeople = answers.considering;
+  const answering = Boolean(columnActions && Object.values(columnActions).some((action) => action));
   const showAnswers =
     (n.state === 'signing' || n.state === 'waiting') &&
-    answers.approved.length + answers.rejected.length + consideringPeople.length > 0;
+    (answering || answers.approved.length + answers.rejected.length + consideringPeople.length > 0);
   return (
     <Card
       ref={setNode}
@@ -132,23 +147,25 @@ export function NominationCard({
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
           {hideNominee ? null : <PersonChip address={n.nominee} name={nominee.name} size={40} />}
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-            <NominationStateChip state={n.state} />
-            {n.hasJoinRequest && (n.state === 'waiting' || n.state === 'signing') ? (
-              <Typography
-                variant="body2"
-                sx={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 0.5,
-                  color: readable('success'),
-                }}
-              >
-                <CheckCircleOutlineOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
-                {READY_LABEL}
-              </Typography>
-            ) : null}
-          </Box>
+          {!stateAbove || ready ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+              {stateAbove ? null : <NominationStateChip state={n.state} />}
+              {ready ? (
+                <Typography
+                  variant="body2"
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.5,
+                    color: readable('success'),
+                  }}
+                >
+                  <CheckCircleOutlineOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
+                  {READY_LABEL}
+                </Typography>
+              ) : null}
+            </Box>
+          ) : null}
         </Box>
         {tally && n.state === 'signing' ? (
           <ProgressRing
@@ -228,6 +245,7 @@ export function NominationCard({
           headingLevel="h3"
           phoneLimit={3}
           label={`the Minter Admins’ answers on ${nominee.label}`}
+          actions={columnActions}
         />
       ) : null}
 

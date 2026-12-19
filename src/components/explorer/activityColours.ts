@@ -2,7 +2,7 @@
  * The colours of Overview's Activity chart: each transaction family's
  * (txFamilyAccent, as the transaction lists draw them) and each milestone's,
  * from the theme so every theme follows: MINTER blue for joining, Minter
- * Admin violet, red for a removal or a ban, gold for a nomination, the
+ * Admin violet, red for a kick or a ban, gold for a nomination, the
  * names' pink, minting green, the quiet grey for leaving.
  */
 import type { Theme } from '@mui/material/styles';

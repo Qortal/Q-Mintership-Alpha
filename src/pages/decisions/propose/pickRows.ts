@@ -1,6 +1,6 @@
 /**
  * Who each + Propose page offers to pick from, and in what order, kept out
- * of the component files: MINTER's members as you type (Remove a member, Ban
+ * of the component files: MINTER's members as you type (Kick a member, Ban
  * an account, Make a Minter Admin), the Minter Admins by name, the bans in
  * force for Lift a ban, and the stored invites for Cancel an approved invite
  * (unused ones first, the oldest approval first, then those of people
@@ -93,7 +93,7 @@ export const MEMBER_SUGGESTIONS = 8;
 
 /**
  * The members whose name or address goes with what is typed, for the
- * dropdown of Remove a member, Ban an account and Make a Minter Admin (Simon,
+ * dropdown of Kick a member, Ban an account and Make a Minter Admin (Simon,
  * 2026-10-18: no list of MINTER's 600+ members, "just the dropdown while
  * typing"): names that start with it first, then names that hold it, then
  * addresses that start with it; at most `limit`.

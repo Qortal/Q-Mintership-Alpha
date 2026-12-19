@@ -191,6 +191,7 @@ export function PollCommentDialog({
   publish,
   onSent,
   returnFocus,
+  focusAfterClose,
 }: {
   open: boolean;
   onClose: () => void;
@@ -203,12 +204,15 @@ export function PollCommentDialog({
   publish: Publish;
   onSent: () => void;
   returnFocus?: ReturnFocus;
+  /** Where focus goes once it closes: the comment just published. */
+  focusAfterClose?: ReturnFocus;
 }) {
   return (
     <HubStepDialog
       open={open}
       onClose={onClose}
       returnFocus={returnFocus}
+      focusAfterClose={focusAfterClose}
       title={COMMENT_TITLE[mode]}
       intro={
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>

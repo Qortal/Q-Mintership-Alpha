@@ -7,7 +7,8 @@
  * Admins only says so beside its writer ("Minter Admins only", with a lock),
  * and is never hidden for everyone (only Minter Admins read it). One from
  * the nominee's earlier nomination is marked so (EarlierTag), in the place
- * of its writer's answer on this one.
+ * of its writer's answer on this one. A reply being written shows right
+ * under the comment it answers (`composer`).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { alpha, Box, Button, ButtonBase, Typography, type ChipProps } from '@mui/material';
@@ -63,8 +64,10 @@ export interface CommentItemProps {
   onDelete: (comment: CommentView) => void;
   onHide: (comment: CommentView, hide: boolean) => void;
   onMute: (name: string, mute: boolean) => void;
-  /** The replies (and a reply being written), under a top-level comment. */
+  /** The replies, under a top-level comment. */
   children?: ReactNode;
+  /** A reply being written to this comment, shown right under it. */
+  composer?: ReactNode;
   /** Under a comment that isn't on QDN yet (who sees it once it is). */
   pendingText?: string;
   /** What each Minter Admin chose: a badge next to the name of one who did. */
@@ -187,7 +190,7 @@ function ReplyQuote({ comment: c }: { comment: CommentView }) {
 }
 
 export function CommentItem(props: CommentItemProps) {
-  const { comment: c, viewer, now, isReply, editor, children } = props;
+  const { comment: c, viewer, now, isReply, editor, children, composer } = props;
   const [revealed, setRevealed] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const revealedNow = useRef(false);
@@ -402,6 +405,7 @@ export function CommentItem(props: CommentItemProps) {
           <CommentMenu label={`Comment by ${c.name}: more actions`} actions={actions} />
         ) : null}
       </Box>
+      {composer}
       {children}
     </Box>
   );

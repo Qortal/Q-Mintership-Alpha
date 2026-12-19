@@ -67,6 +67,8 @@ export interface HubStepDialogProps {
   onBack?: () => void;
   /** Where focus goes on close when the button that opened it is gone (ResponsiveDialog). */
   returnFocus?: () => HTMLElement | null;
+  /** Where focus goes on close before the opener: what the write made (ResponsiveDialog). */
+  focusAfterClose?: () => HTMLElement | null;
   /**
    * Called when the intro's confirm button is pressed: return false to stay
    * on the intro (it should say why and move focus, e.g. to a box to tick).
@@ -97,6 +99,7 @@ export function HubStepDialog(props: HubStepDialogProps) {
     onSuccess,
     onBack,
     returnFocus,
+    focusAfterClose,
     beforeStart,
   } = props;
   const [phase, setPhase] = useState<Phase>('intro');
@@ -203,6 +206,7 @@ export function HubStepDialog(props: HubStepDialogProps) {
       title={title}
       actions={actions}
       returnFocus={returnFocus}
+      focusAfterClose={focusAfterClose}
     >
       {phase === 'intro' && intro ? <Box sx={{ typography: 'body1' }}>{intro}</Box> : null}
 

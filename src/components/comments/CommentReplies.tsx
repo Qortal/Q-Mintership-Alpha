@@ -3,7 +3,8 @@
  * indented past its avatar (a little on phones), on a light tint, with an
  * accent rail down the side. Each reply quotes the comment it answers
  * (CommentItem's ReplyQuote). The reply being written goes in
- * `ReplyComposerBox`, lined up with them.
+ * `ReplyComposerBox`, right under the comment it answers: lined up with the
+ * replies under a top-level comment, or within a reply.
  */
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
@@ -37,6 +38,17 @@ export function CommentReplies({ name, children }: { name: string; children: Rea
   );
 }
 
-export function ReplyComposerBox({ children }: { children: ReactNode }) {
-  return <Box sx={{ ml: INDENT, pl: { xs: 1.25, sm: 1.75 }, pt: 1 }}>{children}</Box>;
+export function ReplyComposerBox({
+  children,
+  nested = false,
+}: {
+  children: ReactNode;
+  /** Under a reply, already among the replies: no indent of its own. */
+  nested?: boolean;
+}) {
+  return (
+    <Box sx={nested ? { pt: 1 } : { ml: INDENT, pl: { xs: 1.25, sm: 1.75 }, pt: 1 }}>
+      {children}
+    </Box>
+  );
 }

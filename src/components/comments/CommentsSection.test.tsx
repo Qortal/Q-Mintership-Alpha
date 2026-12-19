@@ -352,6 +352,36 @@ describe('CommentsSection', () => {
     );
   });
 
+  // Minter Admins, 2026-12-19: in a thread of 70 replies, a reply didn't show "until i press the
+  // reply link again": it was written and listed at the thread's foot, far below what it answered.
+  it('writes a reply right under the comment it answers, and goes to it once published', async () => {
+    const user = userEvent.setup();
+    const { ids } = await show('nominator', { open: true });
+    await region();
+    const wren = await waitFor(() => commentLi(ids.answer) ?? Promise.reject(new Error('not yet')));
+    await user.click(within(wren).getByRole('button', { name: 'Reply to Wren Waiting' }));
+    const box = within(wren).getByRole('textbox', { name: 'Reply to Wren Waiting' });
+    await user.type(box, 'Good to hear it has stayed online.');
+    mockQortalRequest('PUBLISH_QDN_RESOURCE', (r: Record<string, unknown>) => ({
+      type: 'ARBITRARY',
+      signature: 'S',
+      identifier: r.identifier,
+    }));
+    await user.click(within(wren).getByRole('button', { name: 'Post reply' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Post your reply' });
+    await user.click(within(dialog).getByRole('button', { name: 'Continue to Hub' }));
+    await within(dialog).findByText('Reply published', {}, { timeout: 4000 });
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    const reply = await waitFor(() => {
+      const li = screen.getByText('Good to hear it has stayed online.').closest('li');
+      return li ?? Promise.reject(new Error('not shown yet'));
+    });
+    await waitFor(() => expect(reply).toHaveFocus());
+    expect(reply).toHaveAttribute('data-flash', 'true');
+    expect(within(reply).getByText(/Publishing… everyone sees it/)).toBeVisible();
+    expect(within(reply).getByRole('button', { name: /^Replying to Wren Waiting/ })).toBeVisible();
+  });
+
   it('Cancel on a reply puts focus back on the comment it answered', async () => {
     const user = userEvent.setup();
     const { ids } = await show('nominator', { open: true });

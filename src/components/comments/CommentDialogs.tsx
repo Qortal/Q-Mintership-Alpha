@@ -101,10 +101,13 @@ export function PublishCommentDialog({
   publish,
   onSent,
   returnFocus,
+  focusAfterClose,
 }: {
   open: boolean;
   onClose: () => void;
   returnFocus?: ReturnFocus;
+  /** Where focus goes once it closes: the comment just published. */
+  focusAfterClose?: ReturnFocus;
   mode: PublishMode;
   text: string;
   /** Its pictures: the ones an edit keeps and the new ones, published with it. */
@@ -127,6 +130,7 @@ export function PublishCommentDialog({
       open={open}
       onClose={onClose}
       returnFocus={returnFocus}
+      focusAfterClose={focusAfterClose}
       title={admins ? `${TITLE[mode]} for the Minter Admins` : TITLE[mode]}
       intro={
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>

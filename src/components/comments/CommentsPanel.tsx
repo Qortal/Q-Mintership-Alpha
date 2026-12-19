@@ -18,6 +18,12 @@
  * they can be read there, not answered (Simon, 2026-11-24: "I want the old
  * comments to stay … maybe the old comments can be expendable then for
  * preview").
+ *
+ * A reply is written right under the comment it answers, and once published
+ * the list goes to it (Minter Admins, 2026-12-19: in a thread of 70 replies,
+ * a reply didn't show "until i press the reply link again": it was written
+ * and listed at the thread's foot, and focus went back to the comment it
+ * answered, far above).
  */
 import {
   useEffect,
@@ -107,9 +113,8 @@ type Dialog =
 
 interface Inline {
   mode: 'reply' | 'edit';
+  /** The comment answered (shown right under it) or edited (in its place). */
   comment: CommentView;
-  /** The thread (its first comment's ref) the editor shows in. */
-  thread: string;
   text: string;
   error: string | null;
   /** A reply's: picked by a Minter Admin, or the Minter Admins only under one of theirs. */
@@ -331,7 +336,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     inlineImages.reset();
   };
 
-  const publish = (onStage: (stage: WriteStage) => void) => {
+  const publishNow = (onStage: (stage: WriteStage) => void) => {
     if (!dialog || dialog.kind !== 'publish' || !signer)
       return Promise.resolve({
         outcome: { status: 'blocked' as const, reason: 'Sign in to Hub first.' },
@@ -401,18 +406,38 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     );
   };
 
+  // A comment or reply just published: the list goes to it once the dialog closes.
+  const scopeRef = useRef<HTMLDivElement | null>(null);
+  const sent = useRef<string | null>(null);
+  const publish = (onStage: (stage: WriteStage) => void) =>
+    publishNow(onStage).then((result) => {
+      if (dialog?.kind === 'publish' && dialog.mode !== 'edit' && result.outcome.status === 'sent')
+        sent.current = result.identifier || null;
+      return result;
+    });
+  const goToSent = () => {
+    const identifier = sent.current;
+    sent.current = null;
+    if (!identifier) return null;
+    const element =
+      [...(scopeRef.current?.querySelectorAll<HTMLElement>('[data-comment]') ?? [])].find(
+        (el) => el.dataset.comment === identifier
+      ) ?? null;
+    if (element) goToComment(element, reduced);
+    return element;
+  };
+
   // After a dialog, focus goes to the comment it was about (its menu item is gone).
   const about = dialog && dialog.kind !== 'publish' ? dialog.comment : dialog?.about;
   const returnFocus = () =>
     about ? document.querySelector<HTMLElement>(`[data-comment="${about.identifier}"]`) : null;
 
   // A reply to one for the Minter Admins is one too; otherwise a Minter Admin picks.
-  const startReply = (c: CommentView, thread: string) => {
+  const startReply = (c: CommentView) => {
     inlineImages.reset();
     setInline({
       mode: 'reply',
       comment: c,
-      thread,
       text: '',
       error: null,
       audience: c.adminOnly ? 'admins' : 'public',
@@ -426,7 +451,6 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
       setInline({
         mode: 'edit',
         comment: c,
-        thread: '',
         text: c.text,
         error: null,
         audience: c.adminOnly ? 'admins' : 'public',
@@ -495,6 +519,48 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
     const now = Date.now();
     const lockedCount = adminData?.locked ?? 0;
     const unread = unreadOf(false);
+    // The reply being written goes right under the comment it answers.
+    const replyBox = (c: CommentView, nested: boolean) =>
+      inline?.mode === 'reply' && inline.comment.ref === c.ref ? (
+        <ReplyComposerBox nested={nested}>
+          <Composer
+            label={`Reply to ${inline.comment.name}`}
+            value={inline.text}
+            error={inline.error}
+            onChange={(text) => setInline({ ...inline, text })}
+            onSubmit={submitInline}
+            onCancel={cancelInline}
+            submitLabel="Post reply"
+            autoFocus
+            images={{ draft: inlineImages }}
+            hint={audienceHint(audienceOf(inline.audience))}
+            audience={
+              adminWriter
+                ? {
+                    value: inline.audience,
+                    onChange: (audience) => setInline({ ...inline, audience }),
+                    fixed: Boolean(inline.comment.adminOnly),
+                  }
+                : undefined
+            }
+          />
+        </ReplyComposerBox>
+      ) : undefined;
+    const item = (c: CommentView, isReply: boolean, children?: ReactNode) => (
+      <CommentItem
+        key={c.ref}
+        comment={c}
+        viewer={viewer}
+        now={now}
+        isReply={isReply}
+        editor={editorFor(c)}
+        composer={replyBox(c, isReply)}
+        onReply={author ? startReply : undefined}
+        {...itemHandlers}
+      >
+        {children}
+      </CommentItem>
+    );
     list = (
       <>
         <Box
@@ -503,63 +569,17 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
           aria-label={`Comments on ${label}, newest first`}
           sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
         >
-          {threads.map((t) => {
-            const replying =
-              inline?.mode === 'reply' && inline.thread === t.comment.ref ? inline : null;
-            return (
-              <CommentItem
-                key={t.comment.ref}
-                comment={t.comment}
-                viewer={viewer}
-                now={now}
-                editor={editorFor(t.comment)}
-                onReply={author ? (c) => startReply(c, t.comment.ref) : undefined}
-                {...itemHandlers}
-              >
-                {t.replies.length ? (
-                  <CommentReplies name={t.comment.name}>
-                    {t.replies.map((r) => (
-                      <CommentItem
-                        key={r.ref}
-                        comment={r}
-                        viewer={viewer}
-                        now={now}
-                        isReply
-                        editor={editorFor(r)}
-                        onReply={author ? (c) => startReply(c, t.comment.ref) : undefined}
-                        {...itemHandlers}
-                      />
-                    ))}
-                  </CommentReplies>
-                ) : null}
-                {replying ? (
-                  <ReplyComposerBox>
-                    <Composer
-                      label={`Reply to ${replying.comment.name}`}
-                      value={replying.text}
-                      error={replying.error}
-                      onChange={(text) => setInline({ ...replying, text })}
-                      onSubmit={submitInline}
-                      onCancel={cancelInline}
-                      submitLabel="Post reply"
-                      autoFocus
-                      images={{ draft: inlineImages }}
-                      hint={audienceHint(audienceOf(replying.audience))}
-                      audience={
-                        adminWriter
-                          ? {
-                              value: replying.audience,
-                              onChange: (audience) => setInline({ ...replying, audience }),
-                              fixed: Boolean(replying.comment.adminOnly),
-                            }
-                          : undefined
-                      }
-                    />
-                  </ReplyComposerBox>
-                ) : null}
-              </CommentItem>
-            );
-          })}
+          {threads.map((t) =>
+            item(
+              t.comment,
+              false,
+              t.replies.length ? (
+                <CommentReplies name={t.comment.name}>
+                  {t.replies.map((r) => item(r, true))}
+                </CommentReplies>
+              ) : null
+            )
+          )}
         </Box>
         {data.truncated || adminData?.truncated ? <TruncatedNote what="the comments" /> : null}
         {lockedCount ? (
@@ -581,6 +601,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
   return (
     <Box
       id={id}
+      ref={scopeRef}
       role="region"
       aria-label={`Comments on ${label}`}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 0.5, minWidth: 0 }}
@@ -708,6 +729,7 @@ export default function CommentsPanel({ id, target, label, answers }: CommentsPa
           adminsOnly={dialog.audience === 'admins' ? adminCount : null}
           publish={publish}
           returnFocus={returnFocus}
+          focusAfterClose={goToSent}
           onSent={() => {
             // The choice of who reads it stays: a follow-up never goes public by surprise.
             if (dialog.mode === 'post') {

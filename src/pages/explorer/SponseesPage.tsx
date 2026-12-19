@@ -16,7 +16,7 @@ import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Box, Button, TextField, Typography } from '@mui/material';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
+import { PageBody, WIDE_PAGE, DATA_PAGE } from '../../components/layout/PageBody';
 import { CopyShownLinkButton } from '../../components/common/CopyLinkButton';
 import { EXPLORER_PERSON_LINKS, PersonLinkContext } from '../../components/common/personLinks';
 import { Section } from '../../components/common/Section';
@@ -241,7 +241,9 @@ export default function SponseesPage() {
           </>
         }
       />
-      <PageBody $maxWidth={WIDE_PAGE}>{body}</PageBody>
+      <PageBody $maxWidth={WIDE_PAGE} $fullMax={DATA_PAGE}>
+        {body}
+      </PageBody>
     </PersonLinkContext>
   );
 }

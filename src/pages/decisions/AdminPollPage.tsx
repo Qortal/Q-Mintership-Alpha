@@ -13,7 +13,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { CopyLinkButton } from '../../components/common/CopyLinkButton';
 import { Section } from '../../components/common/Section';
 import { CardSkeleton, EmptyState, ErrorState } from '../../components/common/states';
-import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
+import { PageBody, WIDE_PAGE, ITEM_PAGE } from '../../components/layout/PageBody';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { isPollId } from '../../data/adminPollRecords';
 import type { PollScope } from '../../data/adminPolls';
@@ -152,7 +152,9 @@ export default function AdminPollPage() {
           ) : null
         }
       />
-      <PageBody $maxWidth={WIDE_PAGE}>{content}</PageBody>
+      <PageBody $maxWidth={WIDE_PAGE} $fullMax={ITEM_PAGE}>
+        {content}
+      </PageBody>
       {author ? (
         <PollWriteDialogs
           dialog={dialog}

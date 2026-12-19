@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useAtom } from 'jotai';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
+import { PageBody, WIDE_PAGE, DATA_PAGE } from '../../components/layout/PageBody';
 import { ErrorState, ListSkeleton, TruncatedNote } from '../../components/common/states';
 import { RefreshButton } from '../../components/common/RefreshButton';
 import { Section } from '../../components/common/Section';
@@ -45,7 +45,7 @@ export default function ActivityPage() {
           <RefreshButton onClick={() => void activity.refetch()} fetching={activity.fetching} />
         }
       />
-      <PageBody $maxWidth={WIDE_PAGE}>
+      <PageBody $maxWidth={WIDE_PAGE} $fullMax={DATA_PAGE}>
         <WindowPicker
           days={days}
           custom={custom}

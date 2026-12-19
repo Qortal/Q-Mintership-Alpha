@@ -8,7 +8,7 @@
  */
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { PageBody } from '../../components/layout/PageBody';
+import { PageBody, ITEM_PAGE } from '../../components/layout/PageBody';
 import { EmptyState, ErrorState, CardSkeleton } from '../../components/common/states';
 import { commentLinkState } from '../../components/comments/commentLinkState';
 import { findCommentPlace } from '../../data/commentPlace';
@@ -67,7 +67,7 @@ export default function CommentLinkPage() {
   return (
     <>
       <PageHeader title="Comment" back={PATHS.decisions} />
-      <PageBody>{content}</PageBody>
+      <PageBody $fullMax={ITEM_PAGE}>{content}</PageBody>
     </>
   );
 }

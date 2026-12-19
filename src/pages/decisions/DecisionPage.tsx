@@ -20,7 +20,7 @@ import { CopyLinkButton } from '../../components/common/CopyLinkButton';
 import { PersonChip } from '../../components/common/Person';
 import { Card, Section, ToneChip } from '../../components/common/Section';
 import { CardSkeleton, EmptyState, ErrorState } from '../../components/common/states';
-import { PageBody, WIDE_PAGE } from '../../components/layout/PageBody';
+import { PageBody, WIDE_PAGE, ITEM_PAGE } from '../../components/layout/PageBody';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { loadDecisionLink, type DecisionLink } from '../../data/decisionLink';
 import { nominationBehind } from '../../data/nominations';
@@ -165,7 +165,7 @@ export default function DecisionPage() {
           signature ? <CopyLinkButton path={decisionPath(signature)} what="this decision" /> : null
         }
       />
-      <PageBody $maxWidth={WIDE_PAGE}>
+      <PageBody $maxWidth={WIDE_PAGE} $fullMax={ITEM_PAGE}>
         <Box role="status" className="qmp-visually-hidden">
           {said}
         </Box>

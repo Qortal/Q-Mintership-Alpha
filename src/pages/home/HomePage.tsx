@@ -3,13 +3,13 @@
  * One hero per status (outside Hub, signed out, newcomer, nominated,
  * approved, former member, member, nominator, Minter Admin), then only the
  * sections that status needs, so a newcomer's Home costs a handful of reads
- * and an admin's loads the decisions and nominations it shows.
+ * and an admin's loads the decisions and nominations it shows. In Full
+ * window on a wide screen, in two columns (HomeColumns.tsx).
  */
 import { useNavigate } from 'react-router-dom';
 import { IconButton, Tooltip } from '@mui/material';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import { PageBody } from '../../components/layout/PageBody';
-import { SECTION_COLUMN } from '../../components/layout/flowColumns';
+import { HOME_PAGE, PageBody } from '../../components/layout/PageBody';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { useNavHas } from '../../components/layout/useNavHas';
 import { NominationCard } from '../../components/nomination/NominationCard';
@@ -19,15 +19,18 @@ import { ErrorState, HeroSkeleton } from '../../components/common/states';
 import { invalidate } from '../../data/query';
 import { useChainNow, useMyStatus } from '../../hooks/useData';
 import type { MyStatus } from '../../rules/status';
+import type { ChainNow } from '../../data/chain';
 import { useSession } from '../../state/session';
 import { PATHS } from '../../routes/paths';
 import { displayName } from '../../utils/format';
 import { AdminRoleAction } from '../decisions/AdminRoleAction';
-import { AdminSection } from './AdminSection';
+import { AdminActivity, AdminWaiting } from './AdminSection';
+import { HomeParts } from './HomeColumns';
+import { useHomeColumns, type HomePart } from './homeLayout';
 import { HowItWorks } from './HowItWorks';
 import { MintingGuide, MintingLinks } from './MintingGuide';
 import { LiveStats } from './LiveStats';
-import { MemberSection } from './MemberSection';
+import { MintingCard, MyNominations, SupportNominations } from './MemberSection';
 import { AdminHero } from './heroes/AdminHero';
 import { AnonymousHero } from './heroes/AnonymousHero';
 import { ApprovedHero } from './heroes/ApprovedHero';
@@ -74,101 +77,141 @@ function subtitleFor(status: MyStatus | undefined, sessionStatus: string): strin
   return `${displayName(status.name, status.address)} · Level ${status.level}${role}`;
 }
 
-function StatusView({
+/**
+ * Each status's sections, in the order one column shows them; `side` ones go to the side
+ * column when Home has two (HomeColumns.tsx).
+ */
+function statusParts({
   status,
   needed,
   publicKey,
   welcome,
+  columns,
+  now,
 }: {
   status: MyStatus;
   needed: NeededSignatures;
   publicKey: string;
   /** They just became a minter: welcome them, with the small celebration. */
   welcome: boolean;
-}) {
-  const now = useChainNow();
+  columns: boolean;
+  now: ChainNow | undefined;
+}): HomePart[] {
   switch (status.kind) {
     case 'outsideHub':
     case 'signedOut':
-      return (
-        <>
-          <AnonymousHero outside={status.kind === 'outsideHub'} needed={needed.needed} />
-          <MintingGuide outside={status.kind === 'outsideHub'} />
-          <LiveStats needed={needed} />
-          <HowItWorks needed={needed.needed} />
-        </>
-      );
+      return [
+        {
+          key: 'hero',
+          node: <AnonymousHero outside={status.kind === 'outsideHub'} needed={needed.needed} />,
+        },
+        { key: 'guide', side: true, node: <MintingGuide outside={status.kind === 'outsideHub'} /> },
+        { key: 'stats', side: true, node: <LiveStats needed={needed} /> },
+        { key: 'how', node: <HowItWorks needed={needed.needed} /> },
+      ];
     case 'admin':
-      return (
-        <>
-          <AdminHero status={status} publicKey={publicKey} needed={needed} />
-          <AdminSection publicKey={publicKey} />
-          <MemberSection status={status} />
-          <MintingLinks />
-        </>
-      );
+      return [
+        {
+          key: 'hero',
+          node: <AdminHero status={status} publicKey={publicKey} needed={needed} />,
+        },
+        { key: 'waiting', node: <AdminWaiting publicKey={publicKey} columns={columns} /> },
+        { key: 'activity', side: true, node: <AdminActivity publicKey={publicKey} /> },
+        { key: 'minting', side: true, node: <MintingCard status={status} /> },
+        { key: 'mine', node: <MyNominations status={status} columns={columns} /> },
+        { key: 'support', side: true, node: <SupportNominations status={status} /> },
+        { key: 'links', side: true, node: <MintingLinks /> },
+      ];
     case 'memberNominator':
-      return (
-        <>
-          <NominatorHero status={status} needed={needed.needed} welcome={welcome} />
-          <MemberSection status={status} />
-          <AdminRoleAction status={status} layout="section" />
-          <MintingLinks />
-        </>
-      );
+      return [
+        {
+          key: 'hero',
+          node: <NominatorHero status={status} needed={needed.needed} welcome={welcome} />,
+        },
+        { key: 'minting', side: true, node: <MintingCard status={status} /> },
+        { key: 'mine', node: <MyNominations status={status} columns={columns} /> },
+        { key: 'support', side: true, node: <SupportNominations status={status} /> },
+        { key: 'role', side: true, node: <AdminRoleAction status={status} layout="section" /> },
+        { key: 'links', side: true, node: <MintingLinks /> },
+      ];
     case 'member':
-      return (
-        <>
-          <LearnerHero status={status} welcome={welcome} />
-          <AdminRoleAction status={status} layout="section" />
-          <MintingLinks />
-        </>
-      );
+      return [
+        { key: 'hero', node: <LearnerHero status={status} welcome={welcome} /> },
+        { key: 'role', side: true, node: <AdminRoleAction status={status} layout="section" /> },
+        { key: 'links', side: true, node: <MintingLinks /> },
+      ];
     case 'nominated':
       if (!status.nomination) break;
-      return (
-        <>
-          <NominatedHero status={status} nomination={status.nomination} needed={needed.needed} />
-          <MintingGuide />
-          {now.data ? (
+      return [
+        {
+          key: 'hero',
+          node: (
+            <NominatedHero status={status} nomination={status.nomination} needed={needed.needed} />
+          ),
+        },
+        { key: 'guide', side: true, node: <MintingGuide /> },
+        {
+          key: 'nomination',
+          node: now ? (
             <Section title="Your nomination" id="home-nomination">
               <NominationCard
                 nomination={status.nomination}
-                now={now.data}
+                now={now}
                 hideNominee
                 comments
                 forNominee
               />
             </Section>
-          ) : null}
-        </>
-      );
+          ) : null,
+        },
+      ];
     case 'approvedInvite':
-      return (
-        <>
-          <ApprovedHero status={status} />
-          <MintingGuide />
-        </>
-      );
+      return [
+        { key: 'hero', node: <ApprovedHero status={status} /> },
+        { key: 'guide', side: true, node: <MintingGuide /> },
+      ];
     case 'formerKicked':
     case 'formerBanned':
     case 'formerLeft':
-      return (
-        <>
-          <FormerHero status={status} needed={needed.needed} />
-          <HowItWorks needed={needed.needed} />
-          <MintingLinks />
-        </>
-      );
+      return [
+        { key: 'hero', node: <FormerHero status={status} needed={needed.needed} /> },
+        { key: 'how', node: <HowItWorks needed={needed.needed} /> },
+        { key: 'links', side: true, node: <MintingLinks /> },
+      ];
     case 'newcomer':
       break;
   }
+  return [
+    { key: 'hero', node: <NewcomerHero status={status} needed={needed.needed} /> },
+    { key: 'how', node: <HowItWorks needed={needed.needed} /> },
+    { key: 'links', side: true, node: <MintingLinks /> },
+  ];
+}
+
+function StatusView({
+  status,
+  needed,
+  publicKey,
+  welcome,
+  columns,
+}: {
+  status: MyStatus;
+  needed: NeededSignatures;
+  publicKey: string;
+  welcome: boolean;
+  columns: boolean;
+}) {
+  const now = useChainNow();
+  const parts = statusParts({ status, needed, publicKey, welcome, columns, now: now.data });
   return (
-    <>
-      <NewcomerHero status={status} needed={needed.needed} />
-      <HowItWorks needed={needed.needed} />
-      <MintingLinks />
-    </>
+    <HomeParts
+      columns={columns}
+      parts={[
+        // What changed since the last visit comes first, above the hero.
+        { key: 'since', node: <SinceLastVisit status={status} welcome={welcome} /> },
+        ...parts,
+      ]}
+    />
   );
 }
 
@@ -198,6 +241,7 @@ export default function HomePage() {
   const needed = useNeededSignatures();
   const status = my.status;
   const welcome = useBecameMinter(status);
+  const columns = useHomeColumns();
 
   // Mounted sections reload what they show; the rest reloads when next read.
   const refresh = () => {
@@ -216,8 +260,7 @@ export default function HomePage() {
           </>
         }
       />
-      {/* Full window on a big screen: its sections side by side. */}
-      <PageBody $flow={SECTION_COLUMN}>
+      <PageBody $fullMax={HOME_PAGE}>
         {status && my.isError ? (
           <ErrorState
             compact
@@ -226,13 +269,13 @@ export default function HomePage() {
             onRetry={() => void my.refetch()}
           />
         ) : null}
-        {status ? <SinceLastVisit status={status} welcome={welcome} /> : null}
         {status ? (
           <StatusView
             status={status}
             needed={needed}
             publicKey={session.publicKey}
             welcome={welcome}
+            columns={columns}
           />
         ) : my.isError ? (
           <ErrorState
@@ -241,7 +284,8 @@ export default function HomePage() {
             onRetry={() => void my.refetch()}
           />
         ) : (
-          <HeroSkeleton />
+          // In the main column when there are two, where the hero will be.
+          <HomeParts columns={columns} parts={[{ key: 'hero', node: <HeroSkeleton /> }]} />
         )}
       </PageBody>
     </>

@@ -2,6 +2,10 @@
  * The status hero every Home starts with: an eyebrow, a headline, a few
  * plain sentences with the account's real numbers, the primary action, and
  * a short "What's next". Plus the small inline pieces the heroes share.
+ *
+ * As wide as Home's main column in Full window on a big screen, it puts
+ * "What's next" beside the rest (WIDE_HERO), and its sentences keep a
+ * readable length (HeroText).
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -16,6 +20,9 @@ import { personPath } from '../../routes/paths';
 import { copyText } from '../../utils/links';
 import { readable } from '../../utils/readable';
 import { MarkedName } from '../../components/common/MarkedName';
+
+/** A hero this wide (Home's main column in Full window) has "What's next" beside its text. */
+const WIDE_HERO = '@container (min-width: 1040px)';
 
 const rise = keyframes`
   from { opacity: 0; transform: translate3d(0, 6px, 0); }
@@ -51,92 +58,118 @@ export function Hero({ eyebrow, title, children, aside, actions, next, celebrate
         borderRadius: 1,
         bgcolor: 'background.paper',
         animation: `${rise} 200ms ease-out both`,
+        containerType: 'inline-size',
       }}
     >
       <Celebration active={Boolean(celebrate)} />
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography
-            component="p"
-            sx={{
-              color: readable('primary'),
-              fontSize: 13,
-              fontWeight: 700,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              mb: 0.5,
-            }}
-          >
-            {eyebrow}
-          </Typography>
-          <Typography
-            id={id}
-            component="h2"
-            sx={{
-              fontSize: { xs: 22, sm: 26 },
-              fontWeight: 800,
-              lineHeight: 1.2,
-              overflowWrap: 'anywhere',
-            }}
-          >
-            {title}
-          </Typography>
-        </Box>
-        {aside ? <Box sx={{ flexShrink: 0 }}>{aside}</Box> : null}
-      </Box>
-      {children ? (
-        <Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>{children}</Box>
-      ) : null}
-      {actions ? (
-        <Box
-          sx={{
-            mt: 2.5,
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 1,
-            '& > *': { flex: { xs: '1 1 100%', sm: '0 0 auto' } },
-            '& .MuiButton-root': { minHeight: 44 },
-          }}
-        >
-          {actions}
-        </Box>
-      ) : null}
-      {next ? (
-        <Box
-          sx={{
-            mt: 2,
-            p: 1.5,
-            borderRadius: 1,
-            bgcolor: (theme) => primarySoft(theme),
-            display: 'flex',
-            gap: 1,
-            alignItems: 'flex-start',
-          }}
-        >
-          <ArrowForwardOutlinedIcon
-            aria-hidden
-            sx={{ fontSize: 20, mt: '1px', color: 'text.primary' }}
-          />
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="body2" sx={{ fontWeight: 700 }}>
-              What&rsquo;s next
-            </Typography>
-            <Typography component="div" variant="body2">
-              {next}
-            </Typography>
+      <Box
+        sx={
+          next
+            ? {
+                [WIDE_HERO]: {
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 760px) minmax(240px, 400px)',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  columnGap: 4,
+                },
+              }
+            : undefined
+        }
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography
+                component="p"
+                sx={{
+                  color: readable('primary'),
+                  fontSize: 13,
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  mb: 0.5,
+                }}
+              >
+                {eyebrow}
+              </Typography>
+              <Typography
+                id={id}
+                component="h2"
+                sx={{
+                  fontSize: { xs: 22, sm: 26 },
+                  fontWeight: 800,
+                  lineHeight: 1.2,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {title}
+              </Typography>
+            </Box>
+            {aside ? <Box sx={{ flexShrink: 0 }}>{aside}</Box> : null}
           </Box>
+          {children ? (
+            <Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+              {children}
+            </Box>
+          ) : null}
+          {actions ? (
+            <Box
+              sx={{
+                mt: 2.5,
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 1,
+                '& > *': { flex: { xs: '1 1 100%', sm: '0 0 auto' } },
+                '& .MuiButton-root': { minHeight: 44 },
+              }}
+            >
+              {actions}
+            </Box>
+          ) : null}
         </Box>
-      ) : null}
+        {next ? (
+          <Box
+            sx={{
+              mt: 2,
+              [WIDE_HERO]: { mt: 0 },
+              p: 1.5,
+              borderRadius: 1,
+              bgcolor: (theme) => primarySoft(theme),
+              display: 'flex',
+              gap: 1,
+              alignItems: 'flex-start',
+            }}
+          >
+            <ArrowForwardOutlinedIcon
+              aria-hidden
+              sx={{ fontSize: 20, mt: '1px', color: 'text.primary' }}
+            />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                What&rsquo;s next
+              </Typography>
+              <Typography component="div" variant="body2">
+                {next}
+              </Typography>
+            </Box>
+          </Box>
+        ) : null}
+      </Box>
     </Box>
   );
 }
 
-/** One paragraph of hero copy. */
+/** One paragraph of hero copy, its lines no longer than read well on a wide hero. */
 export function HeroText({ children, muted }: { children: ReactNode; muted?: boolean }) {
   return (
     <Typography
       component="p"
-      sx={{ overflowWrap: 'anywhere', color: muted ? 'text.secondary' : 'text.primary' }}
+      sx={{
+        overflowWrap: 'anywhere',
+        color: muted ? 'text.secondary' : 'text.primary',
+        maxWidth: '72ch',
+      }}
     >
       {children}
     </Typography>

@@ -61,6 +61,9 @@ import { ActivitySettingsDialog } from '../explorer/account/activity/ActivitySet
 import { copyText, openOriginalApp } from '../../utils/links';
 import { readable } from '../../utils/readable';
 
+/** Settings in Full window: three columns of its sections, their gaps and the page's padding. */
+const SETTINGS_FULL = 3 * SECTION_COLUMN + 2 * 24 + 2 * 16;
+
 const Card = styled('div')(({ theme }) => ({
   backgroundColor: theme.palette.background.paper,
   border: `1px solid ${theme.palette.divider}`,
@@ -203,7 +206,8 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" back={inNav ? undefined : PATHS.home} />
-      <PageBody $maxWidth={720} $flow={SECTION_COLUMN}>
+      {/* Three columns at most in Full window, so a switch stays near what it turns on. */}
+      <PageBody $maxWidth={720} $columns={SECTION_COLUMN} $fullMax={SETTINGS_FULL}>
         <Section title="Account" id="settings-account">
           <Card>
             {session.status === 'ready' ? (

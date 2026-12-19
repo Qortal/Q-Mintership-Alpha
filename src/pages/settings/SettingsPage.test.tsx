@@ -46,7 +46,7 @@ describe('Settings', () => {
     );
   });
 
-  it('chooses the Page width: Comfortable, or Full window with the sections side by side', async () => {
+  it('chooses the Page width: Comfortable, or Full window with the sections in columns', async () => {
     const u = userEvent.setup();
     await renderPage(<SettingsPage />, { persona: 'admin', path: '/settings' });
     const width = await screen.findByRole('combobox', { name: 'Page width' });
@@ -58,9 +58,11 @@ describe('Settings', () => {
     await u.click(await screen.findByRole('option', { name: 'Full window' }));
     expect(width).toHaveTextContent('Full window');
     expect(JSON.parse(window.localStorage.getItem(SETTINGS_KEYS.pageWidth) ?? 'null')).toBe('full');
-    // Settings itself follows at once: across the window, its sections side by side.
-    expect(fullWindowMaxWidth(page)).toBe('none');
-    expect(getComputedStyle(page).display).toBe('grid');
+    // Settings itself follows at once: its sections in up to three columns, each kept whole
+    // (crowetic, 2026-12-19: no holes beside a short section).
+    expect(fullWindowMaxWidth(page)).toBe('1760px');
+    expect(getComputedStyle(page).display).toBe('block');
+    expect(getComputedStyle(page).columnWidth).toBe('560px');
   });
 
   it('leaves Page width out on a phone, upright or sideways, where it changes nothing', async () => {

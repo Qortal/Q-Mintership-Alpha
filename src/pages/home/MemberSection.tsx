@@ -1,8 +1,11 @@
 /**
  * The member view under the hero, for those who can nominate (level 5+
- * members and every Minter Admin): their minting progress, the nominations
- * they made or support with where each stands, and open nominations they
- * could support.
+ * members and every Minter Admin): their minting progress (MintingCard),
+ * the nominations they made or support with where each stands
+ * (MyNominations), and open nominations they could support
+ * (SupportNominations). Apart, so Home in Full window can put the minting
+ * and the nominations to support in its side column (HomeColumns.tsx); the
+ * two lists read the same cached nominations.
  */
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { Box, Button, Typography } from '@mui/material';
@@ -27,6 +30,8 @@ import {
   nominationPath,
 } from '../../routes/paths';
 import type { Nomination } from '../../data/nominations';
+import type { ChainNow } from '../../data/chain';
+import { SECTION_COLUMN, stackColumns } from '../../components/layout/flowColumns';
 import { useDisplayName } from '../../hooks/useDisplayName';
 import type { MyStatus } from '../../rules/status';
 import { formatCount } from '../../utils/format';
@@ -37,7 +42,7 @@ import { withMarkedName } from '../../components/common/markedText';
 const MINE_MAX = 3;
 const SUPPORT_MAX = 3;
 
-function MintingCard({ status }: { status: MyStatus }) {
+export function MintingCard({ status }: { status: MyStatus }) {
   const { nextLevelAt, blocksToNextLevel, blocksToTarget } = status.progress;
   const fraction = levelFraction(status.level, status.blocksMinted);
   return (
@@ -76,15 +81,10 @@ function MintingCard({ status }: { status: MyStatus }) {
   );
 }
 
-export function MemberSection({ status }: { status: MyStatus }) {
+/** The nominations, and in their place until they are read a skeleton, or the error with Retry. */
+function useHomeNominations() {
   const nominations = useNominations(true);
-  const now = useChainNow();
-  const navigate = useNavigate();
   const data = nominations.data;
-  const chainNow = now.data;
-  const mine = data ? myNominations(data.all, status.address) : [];
-  const toSupport = data ? supportable(data.open, status.address) : [];
-
   const loadingOrError = !data ? (
     nominations.isError ? (
       <ErrorState
@@ -97,113 +97,157 @@ export function MemberSection({ status }: { status: MyStatus }) {
       <ListSkeleton count={2} label="Loading the nominations" />
     )
   ) : null;
+  return { data, loadingOrError };
+}
+
+/**
+ * The nominations this account made or supports. `columns`: Home in Full window on a wide
+ * screen, where its cards fill columns when two fit, none wider than 900 px. They never open
+ * in place (no comments here), so none moves to another column under the reader.
+ */
+export function MyNominations({
+  status,
+  columns = false,
+}: {
+  status: MyStatus;
+  columns?: boolean;
+}) {
+  const { data, loadingOrError } = useHomeNominations();
+  const now = useChainNow();
+  const navigate = useNavigate();
+  const chainNow = now.data;
+  const mine = data ? myNominations(data.all, status.address) : [];
+  const more =
+    mine.length > MINE_MAX ? (
+      <Button
+        component={RouterLink}
+        to={decisionsViewPath('nominations')}
+        sx={{ alignSelf: 'flex-start', minHeight: 44 }}
+      >
+        Open nominations in Decisions
+      </Button>
+    ) : null;
+  const cards = (now: ChainNow) =>
+    mine
+      .slice(0, MINE_MAX)
+      .map((n) => (
+        <NominationCard
+          key={n.nominee}
+          nomination={n}
+          now={now}
+          compact
+          actions={<YourNominationActions n={n} />}
+        />
+      ));
 
   return (
-    <>
-      <MintingCard status={status} />
-
-      <Section
-        title="Your nominations"
-        id="home-mine"
-        action={
-          status.canNominate ? (
-            <Button component={RouterLink} to={nominatePath()} sx={{ minHeight: 44 }}>
-              {PROPOSE_NOMINATION}
-            </Button>
-          ) : undefined
-        }
-      >
-        {loadingOrError ??
-          (mine.length && chainNow ? (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-              {mine.slice(0, MINE_MAX).map((n) => (
-                <NominationCard
-                  key={n.nominee}
-                  nomination={n}
-                  now={chainNow}
-                  compact
-                  actions={<YourNominationActions n={n} />}
-                />
-              ))}
-              {mine.length > MINE_MAX ? (
-                <Button
-                  component={RouterLink}
-                  to={decisionsViewPath('nominations')}
-                  sx={{ alignSelf: 'flex-start', minHeight: 44 }}
-                >
-                  Open nominations in Decisions
-                </Button>
-              ) : null}
-            </Box>
-          ) : mine.length ? (
-            <ListSkeleton count={Math.min(mine.length, MINE_MAX)} label="Loading" />
-          ) : (
-            <EmptyState
-              title="You haven't nominated anyone yet"
-              description="Know someone who runs a node and should mint? Propose a nomination, with a short reason."
-              actionLabel={status.canNominate ? PROPOSE_NOMINATION : undefined}
-              onAction={() => navigate(nominatePath())}
-            />
-          ))}
-      </Section>
-
-      <Section title="Open nominations you could support" id="home-support">
-        {loadingOrError ??
-          (toSupport.length ? (
-            <Card sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-              {toSupport.slice(0, SUPPORT_MAX).map((n) => {
-                const by = n.nomination?.publisher;
-                return (
-                  <Box
-                    key={n.nominee}
-                    sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
-                  >
-                    <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
-                      <PersonChip
-                        address={n.nominee}
-                        name={n.nomineeName ?? undefined}
-                        secondary={
-                          by
-                            ? withMarkedName(`Nominated by ${by.name}`, by.name)
-                            : 'Proposed on chain'
-                        }
-                      />
-                    </Box>
-                    <NominationStateChip state={n.state} />
-                    {/* The nomination itself, as its words say (their name opens their profile). */}
-                    <Button
-                      component={RouterLink}
-                      to={nominationPath(n.nominee)}
-                      variant="outlined"
-                      aria-label={`Details about ${n.nomineeName ?? n.nominee}`}
-                      sx={{ minHeight: 44 }}
-                    >
-                      Details
-                    </Button>
-                  </Box>
-                );
-              })}
-              <Button
-                component={RouterLink}
-                to={decisionsViewPath('nominations')}
-                sx={{ alignSelf: 'flex-start', minHeight: 44 }}
+    <Section
+      title="Your nominations"
+      id="home-mine"
+      action={
+        status.canNominate ? (
+          <Button component={RouterLink} to={nominatePath()} sx={{ minHeight: 44 }}>
+            {PROPOSE_NOMINATION}
+          </Button>
+        ) : undefined
+      }
+    >
+      {loadingOrError ??
+        (mine.length && chainNow ? (
+          columns ? (
+            <>
+              <Box
+                sx={stackColumns(SECTION_COLUMN, {
+                  cards: Math.min(mine.length, MINE_MAX),
+                  max: 900,
+                })}
               >
-                See all open nominations
-              </Button>
-            </Card>
+                {cards(chainNow)}
+              </Box>
+              {more}
+            </>
           ) : (
-            <EmptyState
-              title="Nothing to support right now"
-              description={
-                data && data.open.length
-                  ? 'Every open nomination already has your name on it.'
-                  : 'There are no open nominations at the moment.'
-              }
-            />
-          ))}
-        {data?.truncated ? <TruncatedNote what="the nominations" /> : null}
-      </Section>
-    </>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              {cards(chainNow)}
+              {more}
+            </Box>
+          )
+        ) : mine.length ? (
+          <ListSkeleton count={Math.min(mine.length, MINE_MAX)} label="Loading" />
+        ) : (
+          <EmptyState
+            title="You haven't nominated anyone yet"
+            description="Know someone who runs a node and should mint? Propose a nomination, with a short reason."
+            actionLabel={status.canNominate ? PROPOSE_NOMINATION : undefined}
+            onAction={() => navigate(nominatePath())}
+          />
+        ))}
+    </Section>
+  );
+}
+
+/** Open nominations this account could still support. */
+export function SupportNominations({ status }: { status: MyStatus }) {
+  const { data, loadingOrError } = useHomeNominations();
+  const toSupport = data ? supportable(data.open, status.address) : [];
+
+  return (
+    <Section title="Open nominations you could support" id="home-support">
+      {loadingOrError ??
+        (toSupport.length ? (
+          <Card sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {toSupport.slice(0, SUPPORT_MAX).map((n) => {
+              const by = n.nomination?.publisher;
+              return (
+                <Box
+                  key={n.nominee}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+                >
+                  <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <PersonChip
+                      address={n.nominee}
+                      name={n.nomineeName ?? undefined}
+                      secondary={
+                        by
+                          ? withMarkedName(`Nominated by ${by.name}`, by.name)
+                          : 'Proposed on chain'
+                      }
+                    />
+                  </Box>
+                  <NominationStateChip state={n.state} />
+                  {/* The nomination itself, as its words say (their name opens their profile). */}
+                  <Button
+                    component={RouterLink}
+                    to={nominationPath(n.nominee)}
+                    variant="outlined"
+                    aria-label={`Details about ${n.nomineeName ?? n.nominee}`}
+                    sx={{ minHeight: 44 }}
+                  >
+                    Details
+                  </Button>
+                </Box>
+              );
+            })}
+            <Button
+              component={RouterLink}
+              to={decisionsViewPath('nominations')}
+              sx={{ alignSelf: 'flex-start', minHeight: 44 }}
+            >
+              See all open nominations
+            </Button>
+          </Card>
+        ) : (
+          <EmptyState
+            title="Nothing to support right now"
+            description={
+              data && data.open.length
+                ? 'Every open nomination already has your name on it.'
+                : 'There are no open nominations at the moment.'
+            }
+          />
+        ))}
+      {data?.truncated ? <TruncatedNote what="the nominations" /> : null}
+    </Section>
   );
 }
 

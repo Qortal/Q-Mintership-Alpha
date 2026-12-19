@@ -22,6 +22,9 @@ import { ADDR, TIP, installWorld } from '../../test/world';
 import { decisionPath } from '../../routes/paths';
 import { formatDate } from '../../utils/format';
 import { seenTargetKey } from '../decisions/seenTarget';
+import { pageWidthAtom } from '../../state/settings';
+import { fullWindowMaxWidth } from '../../test/fullWindow';
+import { HOME_PAGE } from '../../components/layout/PageBody';
 import HomePage from './HomePage';
 
 afterEach(() => vi.useRealTimers());
@@ -885,5 +888,96 @@ describe('Home: Q-Minter for everyone', () => {
     expect(within(hero).getByRole('button', { name: 'Read the Q-Minter Guide' })).toBeVisible();
     expect(screen.queryByRole('region', { name: 'How minting works' })).toBeNull();
     expect(screen.getAllByRole('button', { name: /Q-Minter Guide/ })).toHaveLength(1);
+  });
+});
+
+describe('Home: Full window on a wide screen (crowetic, 2026-12-19)', () => {
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    getDefaultStore().set(pageWidthAtom, 'comfortable');
+  });
+
+  /** matchMedia for a frame of `width` × `height` (as DecisionsTabs.test.tsx does). */
+  function frame(width: number, height: number) {
+    window.matchMedia = ((query: string) => {
+      const sizes = [...query.matchAll(/\((min|max)-(width|height):\s*([\d.]+)px\)/g)];
+      const matches =
+        sizes.length > 0 &&
+        sizes.every(([, edge, side, value]) => {
+          const size = side === 'width' ? width : height;
+          return edge === 'min' ? size >= Number(value) : size <= Number(value);
+        });
+      return { ...originalMatchMedia(query), matches };
+    }) as typeof window.matchMedia;
+  }
+
+  /** Each element comes after the one before it in the page. */
+  function inOrder(elements: HTMLElement[]) {
+    for (let i = 1; i < elements.length; i++)
+      expect(
+        elements[i - 1].compareDocumentPosition(elements[i]) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+  }
+
+  const region = (name: string) => screen.findByRole('region', { name }, T);
+  const NOMINATOR_SIDE = [
+    'Your minting',
+    'Open nominations you could support',
+    'Minter Admins',
+    'Minting on Qortal',
+  ];
+
+  it('puts what to do in a main column and the rest beside it, in the same order', async () => {
+    frame(1920, 1080);
+    getDefaultStore().set(pageWidthAtom, 'full');
+    await renderPage(<HomePage />, { persona: 'nominator' });
+    await headline('Nora Nominator, you can nominate new minters');
+    const main = document.querySelector<HTMLElement>('[data-column="main"]')!;
+    const side = document.querySelector<HTMLElement>('[data-column="side"]')!;
+    expect(
+      within(main).getByRole('heading', { level: 2, name: /you can nominate new minters/ })
+    ).toBeInTheDocument();
+    const mine = await region('Your nominations');
+    expect(main).toContainElement(mine);
+    // All three nominations, in columns of their own that leave no hole beside a short one.
+    expect(within(mine).getAllByRole('article')).toHaveLength(3);
+    // Centred from a 4K screen or an ultrawide up, where the hero would stretch across it.
+    expect(fullWindowMaxWidth(main.closest('.qmp-columns')!.parentElement!)).toBe(`${HOME_PAGE}px`);
+    const sections = await Promise.all(NOMINATOR_SIDE.map(region));
+    for (const section of sections) expect(side).toContainElement(section);
+    inOrder(sections);
+  });
+
+  it('keeps one column, in that order, in Comfortable or a narrower window', async () => {
+    frame(1200, 900);
+    getDefaultStore().set(pageWidthAtom, 'full');
+    const { unmount } = await renderPage(<HomePage />, { persona: 'nominator' });
+    await headline('Nora Nominator, you can nominate new minters');
+    expect(document.querySelector('[data-column]')).toBeNull();
+    const [minting, ...rest] = await Promise.all(NOMINATOR_SIDE.map(region));
+    inOrder([minting, await region('Your nominations'), ...rest]);
+    unmount();
+
+    frame(2560, 1440);
+    getDefaultStore().set(pageWidthAtom, 'comfortable');
+    await renderPage(<HomePage />, { persona: 'nominator' });
+    await headline('Nora Nominator, you can nominate new minters');
+    expect(document.querySelector('[data-column]')).toBeNull();
+  });
+
+  it('shows someone signed out how it works beside the guide and the numbers', async () => {
+    frame(2560, 1440);
+    getDefaultStore().set(pageWidthAtom, 'full');
+    await renderPage(<HomePage />, { persona: 'signedOut' });
+    await headline('Who mints QORT is decided here');
+    const main = document.querySelector<HTMLElement>('[data-column="main"]')!;
+    const side = document.querySelector<HTMLElement>('[data-column="side"]')!;
+    expect(main).toContainElement(await region('How joining MINTER works'));
+    const guide = await region('How minting works');
+    const stats = await region('MINTER today');
+    expect(side).toContainElement(guide);
+    expect(side).toContainElement(stats);
+    inOrder([guide, stats]);
   });
 });
